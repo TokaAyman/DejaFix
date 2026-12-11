@@ -33,7 +33,9 @@ def test_add_search_import_export_seed(store: Store, tmp_path: Path, capsys: pyt
 
     main(["export"])
     exported = json.loads(capsys.readouterr().out)
-    assert len(exported) == 3 and exported[0]["project"] == "shop-api"
+    assert len(exported) == 3 and {e["project"] for e in exported} == {"shop-api", "b"}
+    assert [e["seen_at"] for e in exported] == sorted(e["seen_at"] for e in exported)  # chronological
+    assert all(e["uid"] for e in exported)
 
     with pytest.raises(SystemExit):
         main(["seed"])  # refuses to overwrite existing data

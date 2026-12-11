@@ -83,6 +83,7 @@ CREATE INDEX IF NOT EXISTS idx_searches_time ON searches(searched_at);
 MIGRATIONS = [
     ("fixes", "original_minutes", "REAL"),        # measured time to fix it the first time
     ("occurrences", "minutes_to_fix", "REAL"),    # measured time for this occurrence
+    ("occurrences", "uid", "TEXT"),               # global id, makes sync idempotent
 ]
 
 
@@ -91,6 +92,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
         if column not in cols:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    conn.execute("UPDATE occurrences SET uid = lower(hex(randomblob(16))) WHERE uid IS NULL")
+    conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_occ_uid ON occurrences(uid)")
 
 
 def init_db(path: Path | str) -> None:

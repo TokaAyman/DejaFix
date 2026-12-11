@@ -65,6 +65,8 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
 - **Measured time saved**: `search_past_errors` starts a clock and `save_fix` stops it, so DejaFix
   records how long the first fix took and how long each reuse took (or the AI passes `minutes_spent`).
   The dashboard shows "first fix 45 min, with DejaFix 3 min" per error.
+- **Local ↔ cloud sync**: `dejafix --api <server> sync` pushes your local memory to a DejaFix server and
+  pulls back what is there; every occurrence has a stable id, so syncing twice never double-counts.
 - **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
   tool, API, CLI and a dashboard card with *Copy as Markdown* for standups.
 - **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
@@ -239,7 +241,8 @@ dejafix search "permission denied publickey"  # ranked past fixes with commands
 dejafix import fixes.json                     # bulk import ([{project, error, cause, fix, ...}])
 dejafix import-claude                         # find fixed errors in ~/.claude/projects → review file
 dejafix import-claude --since 2026-08-01 --apply   # import them directly
-dejafix export > backup.json                  # everything, importable
+dejafix export > backup.json                  # everything, importable (stable ids)
+dejafix --api https://my-dejafix.example sync # push local history, pull the server's (idempotent)
 dejafix digest --days 7                       # what broke this week, as Markdown
 dejafix seed --reset                          # fictional demo data
 dejafix serve --port 8000                     # dashboard + API + /mcp
@@ -250,7 +253,7 @@ dejafix --api https://dejafix.onrender.com stats   # any command against a remot
 
 Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category`, `date_from`,
 `date_to`), `GET /api/fixes/{id}`, `GET /api/search`, `GET /api/projects`, `GET /api/timeline`,
-`GET /api/repeat-offenders`, `GET /api/stats`, `GET /api/digest`, `GET /api/stream` (SSE), `GET /api/events` (polling),
+`GET /api/repeat-offenders`, `GET /api/stats`, `GET /api/digest`, `GET /api/export` (needs the token when one is set), `GET /api/stream` (SSE), `GET /api/events` (polling),
 `POST /api/fixes`, `GET /health`, `GET /mcp/server-card`, `GET /.well-known/ai-catalog.json`,
 `GET /.well-known/ard.json` (discovery catalog read by [Wellknown](https://wellknown.network/)).
 
@@ -264,6 +267,7 @@ Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category
 | `DEJAFIX_ALLOWED_HOSTS` | unset | Extra public hostnames for `/mcp` (Render/Railway hosts are detected automatically) |
 | `DEJAFIX_SEED_ON_START` | `0` (`1` in Docker) | Seed fictional demo data when the DB is empty |
 | `DEJAFIX_MAX_FIXES` | `0` (`500` in Docker) | Safety cap for public demos |
+| `DEJAFIX_REMOTE_TOKEN` | unset | CLI only: bearer token sent with `--api` calls (e.g. `sync`) |
 | `DEJAFIX_WELLKNOWN_VERIFY` | unset | Claim token served at `/.well-known/wellknown-verify.txt` ([Wellknown](docs/wellknown.md)) |
 
 Deployment guide (free hosting, findings, steps): [`docs/deploy.md`](docs/deploy.md).
@@ -297,7 +301,6 @@ safety) · pytest · Docker · Render.
 
 - Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
 - Team mode: shared server with per-user tokens, project permissions and "who fixed this".
-- Sync between a local memory and a cloud memory.
 - Publish to the official MCP Registry.
 
 ## Author and tools

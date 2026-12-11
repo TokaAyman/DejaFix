@@ -53,6 +53,8 @@ class FixIn(BaseModel):
     tool_context: str | None = None
     seen_at: str | None = Field(None, description="ISO timestamp; defaults to now (used by import).")
     minutes_spent: float | None = Field(None, ge=0, le=600, description="Minutes spent fixing, if known.")
+    uid: str | None = Field(None, max_length=64, description="Occurrence id from another DejaFix (sync); "
+                                                             "a known uid is a no-op.")
 
 
 class ResultIn(BaseModel):
@@ -89,8 +91,8 @@ class TokenGate:
     def _protected(method: str, path: str) -> bool:
         if method == "OPTIONS":
             return False
-        if path == "/mcp" or path == "/mcp/":
-            return True
+        if path == "/mcp" or path == "/mcp/" or path == "/api/export":
+            return True  # MCP and the full export (it is the whole memory) always need the token
         return path.startswith("/api/") and method not in ("GET", "HEAD")
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
@@ -211,7 +213,7 @@ def create_app(store: Store | None = None) -> FastAPI:
             return store.save_fix(project=body.project, error_message=body.error_message, fix=body.fix,
                                   cause=body.cause, commands=body.commands, tags=body.tags,
                                   category=body.category, tool_context=body.tool_context or "api",
-                                  seen_at=body.seen_at, minutes_spent=body.minutes_spent)
+                                  seen_at=body.seen_at, minutes_spent=body.minutes_spent, uid=body.uid)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 
@@ -237,6 +239,11 @@ def create_app(store: Store | None = None) -> FastAPI:
     @app.get("/api/stats", response_model=Stats)
     def stats() -> Stats:
         return store.stats()
+
+    @app.get("/api/export")
+    def export() -> dict[str, object]:
+        """Every occurrence with its fix (stable uids), for `dejafix sync` and backups."""
+        return {"records": store.export_records()}
 
     @app.get("/api/digest", response_model=Digest)
     def digest(days: int = Query(7, ge=1, le=90)) -> Digest:

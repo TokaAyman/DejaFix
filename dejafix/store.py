@@ -6,6 +6,7 @@ import logging
 import math
 import re
 import sqlite3
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
@@ -86,7 +87,12 @@ class Store:
         tool_context: str | None = None,
         seen_at: str | None = None,
         minutes_spent: float | None = None,
+        uid: str | None = None,
     ) -> SaveResult:
+        if uid:  # sync: this exact occurrence is already here -> no-op
+            done = self._existing_occurrence(uid)
+            if done is not None:
+                return done
         project = (project or "").strip()
         if not project:
             raise ValueError("project is required")
@@ -158,9 +164,9 @@ class Store:
             minutes = (round(float(minutes_spent), 1)
                        if minutes_spent is not None and 0 <= float(minutes_spent) <= MAX_MEASURED_MINUTES else None)
             cur = conn.execute(
-                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context, minutes_to_fix) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (fix_id, project, when, client, minutes),
+                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context, minutes_to_fix, uid) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (fix_id, project, when, client, minutes, uid or uuid.uuid4().hex),
             )
             if search_id is not None:
                 conn.execute("UPDATE searches SET occurrence_id = ? WHERE id = ?", (cur.lastrowid, search_id))
@@ -183,6 +189,36 @@ class Store:
                  project, fix_id, is_new, times_seen, redacted, minutes)
         return SaveResult(id=fix_id, is_new=is_new, times_seen=times_seen, fingerprint=fp,
                           category=cat, redacted_secrets=redacted, message=msg, minutes_to_fix=minutes)
+
+    def _existing_occurrence(self, uid: str) -> SaveResult | None:
+        with connect(self.path) as conn:
+            r = conn.execute(
+                "SELECT f.id, f.times_seen, f.error_fingerprint, f.category FROM occurrences o "
+                "JOIN fixes f ON f.id = o.fix_id WHERE o.uid = ?", (uid,)).fetchone()
+        if r is None:
+            return None
+        return SaveResult(id=r["id"], is_new=False, times_seen=r["times_seen"], fingerprint=r["error_fingerprint"],
+                          category=r["category"], redacted_secrets=0, message=f"Already synced (fix #{r['id']}).")
+
+    def export_records(self) -> list[dict[str, object]]:
+        """Every occurrence with its fix data, oldest first: the unit of sync/backup (has a stable uid)."""
+        with connect(self.path) as conn:
+            rows = conn.execute(
+                """SELECT o.uid, o.project, o.seen_at, o.tool_context, o.minutes_to_fix,
+                          f.error_message, f.cause, f.fix, f.commands, f.tags, f.category
+                   FROM occurrences o JOIN fixes f ON f.id = o.fix_id ORDER BY o.seen_at, o.id""").fetchall()
+        return [{"uid": r["uid"], "project": r["project"], "error_message": r["error_message"], "cause": r["cause"],
+                 "fix": r["fix"], "commands": r["commands"], "tags": _parse_tags(r["tags"]),
+                 "category": r["category"], "seen_at": r["seen_at"], "tool_context": r["tool_context"],
+                 "minutes_spent": r["minutes_to_fix"]} for r in rows]
+
+    def import_record(self, rec: dict[str, object]) -> SaveResult:
+        return self.save_fix(
+            project=str(rec["project"]), error_message=str(rec["error_message"]), fix=str(rec["fix"]),
+            cause=str(rec.get("cause") or ""), commands=rec.get("commands"),  # type: ignore[arg-type]
+            tags=rec.get("tags"), category=rec.get("category"),  # type: ignore[arg-type]
+            tool_context=rec.get("tool_context"), seen_at=rec.get("seen_at"),  # type: ignore[arg-type]
+            minutes_spent=rec.get("minutes_spent"), uid=rec.get("uid"))  # type: ignore[arg-type]
 
     def _measure_from_search(self, conn: sqlite3.Connection, err: str, fp: str, fix_id: int,
                              when: str) -> tuple[int | None, float | None]:

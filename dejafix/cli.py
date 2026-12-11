@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import urllib.error
 import urllib.parse
@@ -24,10 +25,13 @@ from . import config
 
 
 def _http(api: str, method: str, path: str, body: Any = None) -> Any:
+    headers = {"Content-Type": "application/json", "User-Agent": "dejafix-cli"}
+    token = os.environ.get("DEJAFIX_REMOTE_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(
         api.rstrip("/") + path, method=method,
-        data=json.dumps(body).encode() if body is not None else None,
-        headers={"Content-Type": "application/json", "User-Agent": "dejafix-cli"},
+        data=json.dumps(body).encode() if body is not None else None, headers=headers,
     )
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
@@ -121,6 +125,7 @@ def _load_import(path: Path) -> list[dict[str, Any]]:
                 "tool_context": item.get("tool_context") or "import",
                 "seen_at": item.get("seen_at") or item.get("created_at"),
                 "minutes_spent": item.get("minutes_spent"),
+                "uid": item.get("uid"),
             })
         except KeyError as e:
             raise SystemExit(f"Item {i}: missing field {e}") from e
@@ -167,13 +172,25 @@ def cmd_import_claude(args: argparse.Namespace) -> None:
 
 def cmd_export(args: argparse.Namespace) -> None:
     from .store import Store
+    print(json.dumps(Store().export_records(), indent=2))
+
+
+def cmd_sync(args: argparse.Namespace) -> None:
+    """Push local history to a DejaFix server and pull back what is there. Idempotent (uids)."""
+    from .store import Store
+    if not args.api:
+        raise SystemExit("sync needs a server: dejafix --api https://your-dejafix sync")
     store = Store()
-    rows = []
-    for ev in sorted(store.timeline(limit=100000), key=lambda e: e.occurrence_id):
-        f = store.get_fix(ev.fix_id)
-        rows.append({"project": ev.project, "error_message": f.error_message, "cause": f.cause, "fix": f.fix,
-                     "commands": f.commands, "tags": f.tags, "category": f.category, "seen_at": ev.seen_at})
-    print(json.dumps(rows, indent=2))
+    pushed = pulled = 0
+    if args.direction in ("push", "both"):
+        for rec in store.export_records():
+            r = _http(args.api, "POST", "/api/fixes", rec)
+            pushed += not r["message"].startswith("Already synced")
+    if args.direction in ("pull", "both"):
+        for rec in _http(args.api, "GET", "/api/export")["records"]:
+            r = store.import_record(rec)
+            pulled += not r.message.startswith("Already synced")
+    print(f"Sync with {args.api}: pushed {pushed} new occurrence(s), pulled {pulled}.")
 
 
 def cmd_seed(args: argparse.Namespace) -> None:
@@ -245,6 +262,10 @@ def build_parser() -> argparse.ArgumentParser:
     ic.set_defaults(func=cmd_import_claude)
 
     sub.add_parser("export", help="Print all history as importable JSON").set_defaults(func=cmd_export)
+
+    sy = sub.add_parser("sync", help="Sync local memory with a DejaFix server (use with --api)")
+    sy.add_argument("--direction", choices=["push", "pull", "both"], default="both")
+    sy.set_defaults(func=cmd_sync)
 
     sd = sub.add_parser("seed", help="Fill the DB with demo data")
     sd.add_argument("--reset", action="store_true", help="Delete existing data first")
