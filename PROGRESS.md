@@ -32,7 +32,8 @@
 
 ## Next
 - User: record the 3-minute video (docs/submission.md), submit on lablab before Sat 4 PM Cairo.
-- Wellknown: official site not found; need the real URL from the organisers.
+- Wellknown (https://wellknown.network): user submits `integrations/wellknown/submit.json`, then claims
+  via repo file `.wellknown-verify` (steps in docs/wellknown.md).
 - M6 (optional): Claude Code session-log importer, local embeddings, weekly digest.
 
 ## Hackathon constraints (Agent Stack 48, track: Tools & Toolkits for AI Agents)
@@ -43,7 +44,8 @@
 - No secrets in git (.env ignored, .env.example shipped). Nothing that games the community vote.
 
 ## Blockers / open questions
-- Wellknown prize requirements still unknown (site not found online).
+- Wellknown: ARD catalog `/.well-known/ard.json`, claim proof route, submit manifest added; no DejaFix
+  record existed on Dec 11 (search). Prize criteria not published on their docs.
 
 ## Notes
 - mcp SDK 2.x: `FastMCP` was renamed to `MCPServer` (`from mcp.server import MCPServer`).
