@@ -109,13 +109,16 @@ def build_server(store: Store | None = None) -> MCPServer:
         category: Annotated[str | None, Field(
             description="Optional: git, auth, network, build, dependency, config, runtime, other. "
                         "Guessed automatically when omitted.")] = None,
+        minutes_spent: Annotated[float | None, Field(
+            ge=0, le=600, description="Optional: minutes spent debugging, if known. Otherwise DejaFix measures it "
+                                     "from the earlier search_past_errors call for this error.")] = None,
         ctx: Context | None = None,
     ) -> SaveResult:
         log.info("tool save_fix project=%s", project)
         try:
             return st().save_fix(project=project, error_message=error_message, cause=cause, fix=fix,
                                  commands=commands, tags=tags, category=category,
-                                 tool_context=_client_name(ctx))
+                                 tool_context=_client_name(ctx), minutes_spent=minutes_spent)
         except ValueError as e:
             raise ToolError(str(e)) from e
 
@@ -132,7 +135,7 @@ def build_server(store: Store | None = None) -> MCPServer:
         limit: Annotated[int, Field(ge=1, le=20, description="Max results.")] = 5,
     ) -> Annotated[CallToolResult, SearchResult]:
         log.info("tool search_past_errors q=%r project=%s", query[:80], project)
-        hits = st().search(query, project=project, limit=limit)
+        hits = st().search(query, project=project, limit=limit, record=True)
         result = SearchResult(summary=_summarize(hits, query), hits=hits)
         # Text for the model to read; structured data for clients/UIs that use it.
         return CallToolResult(content=[TextContent(type="text", text=result.summary)],

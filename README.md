@@ -62,6 +62,9 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   AWS `AKIA…`, Slack, Google, Stripe, npm, JWTs, private-key blocks, `Authorization` headers,
   `password=` / `api_key:` values, credentials inside URLs (`https://oauth2:TOKEN@gitlab.com`), long
   high-entropy strings. Unit-tested, including "normal error text is left alone".
+- **Measured time saved**: `search_past_errors` starts a clock and `save_fix` stops it, so DejaFix
+  records how long the first fix took and how long each reuse took (or the AI passes `minutes_spent`).
+  The dashboard shows "first fix 45 min, with DejaFix 3 min" per error.
 - **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
   tool, API, CLI and a dashboard card with *Copy as Markdown* for standups.
 - **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
@@ -273,8 +276,9 @@ safety) · pytest · Docker · Render.
 
 ## Honest limitations
 
-- **"Time saved" is an estimate**: repeats caught × 15 minutes (configurable). Repeats are counted; the
-  15 minutes is an assumption, shown on screen.
+- **"Time saved" is partly measured, partly estimated**: when the AI searches DejaFix before debugging,
+  the time until `save_fix` is measured (first fix vs. reuse). Repeats without a measurement count as
+  15 minutes (configurable). The dashboard says how many repeats were measured.
 - **Capture depends on the assistant following instructions.** Server instructions + `CLAUDE.md` + the
   optional hook make it reliable in practice, but an assistant can still skip a save.
 - **Fuzzy matching is lexical**, not semantic: two errors worded completely differently but with the same
@@ -293,7 +297,6 @@ safety) · pytest · Docker · Render.
 
 - Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
 - Team mode: shared server with per-user tokens, project permissions and "who fixed this".
-- Measure real time saved (time from match to confirmed fix vs. the original fix).
 - Sync between a local memory and a cloud memory.
 - Publish to the official MCP Registry.
 

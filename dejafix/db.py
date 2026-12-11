@@ -64,7 +64,33 @@ CREATE TRIGGER IF NOT EXISTS fixes_au AFTER UPDATE ON fixes BEGIN
     INSERT INTO fixes_fts(rowid, error_message, cause, fix, tags, project)
     VALUES (new.id, new.error_message, new.cause, new.fix, new.tags, new.project);
 END;
+
+-- Searches made by the AI (search_past_errors), used to measure time-to-fix.
+CREATE TABLE IF NOT EXISTS searches (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    query         TEXT    NOT NULL,
+    query_fp      TEXT    NOT NULL,
+    project       TEXT,
+    searched_at   TEXT    NOT NULL,
+    top_fix_id    INTEGER,
+    match         TEXT,                 -- exact | near | text | NULL (nothing found)
+    occurrence_id INTEGER               -- set once a save_fix consumed this search
+);
+CREATE INDEX IF NOT EXISTS idx_searches_time ON searches(searched_at);
 """
+
+# Columns added after the first release: (table, column, definition). Applied to old databases.
+MIGRATIONS = [
+    ("fixes", "original_minutes", "REAL"),        # measured time to fix it the first time
+    ("occurrences", "minutes_to_fix", "REAL"),    # measured time for this occurrence
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    for table, column, definition in MIGRATIONS:
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in cols:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
 
 
 def init_db(path: Path | str) -> None:
@@ -72,7 +98,13 @@ def init_db(path: Path | str) -> None:
     if str(path) != ":memory:":
         path.parent.mkdir(parents=True, exist_ok=True)
     with connect(path) as conn:
+        had_fts = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'fixes_fts'").fetchone() is not None
         conn.executescript(SCHEMA)
+        _migrate(conn)
+        if not had_fts:
+            # Index created on a DB that may already hold rows (e.g. restored/imported file): build it.
+            conn.execute("INSERT INTO fixes_fts(fixes_fts) VALUES ('rebuild')")
 
 
 @contextmanager

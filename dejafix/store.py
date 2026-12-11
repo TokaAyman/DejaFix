@@ -32,6 +32,7 @@ from .redact import redact_with_count
 log = logging.getLogger("dejafix.store")
 
 MAX_FIELD_CHARS = 20_000
+MAX_MEASURED_MINUTES = 180  # a search older than this is not the same debugging session
 
 _STOPWORDS = frozenset(
     "a an and are as at be but by for from has have i in is it its of on or that the this to was "
@@ -84,6 +85,7 @@ class Store:
         category: str | None = None,
         tool_context: str | None = None,
         seen_at: str | None = None,
+        minutes_spent: float | None = None,
     ) -> SaveResult:
         project = (project or "").strip()
         if not project:
@@ -149,22 +151,54 @@ class Store:
                      fields["commands"] or existing["commands"],
                      ",".join(merged_tags), fix_id),
                 )
-            conn.execute(
-                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context) VALUES (?, ?, ?, ?)",
-                (fix_id, project, when, client),
+            # Time-to-fix: explicit, or measured from the AI's earlier search for this error.
+            search_id = None
+            if minutes_spent is None and seen_at is None:
+                search_id, minutes_spent = self._measure_from_search(conn, err, fp, fix_id, when)
+            minutes = (round(float(minutes_spent), 1)
+                       if minutes_spent is not None and 0 <= float(minutes_spent) <= MAX_MEASURED_MINUTES else None)
+            cur = conn.execute(
+                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context, minutes_to_fix) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (fix_id, project, when, client, minutes),
             )
+            if search_id is not None:
+                conn.execute("UPDATE searches SET occurrence_id = ? WHERE id = ?", (cur.lastrowid, search_id))
+            if is_new and minutes is not None:
+                conn.execute("UPDATE fixes SET original_minutes = ? WHERE id = ?", (minutes, fix_id))
+            original = None if is_new else existing["original_minutes"]
 
         if is_new:
             msg = f"Saved new fix #{fix_id} for project '{project}'."
+            if minutes is not None:
+                msg += f" Took {minutes:g} min to fix."
         else:
             msg = (f"Repeat error: fix #{fix_id} has now been seen {times_seen} times "
                    f"(first fixed in '{existing['project']}').")
+            if minutes is not None and original is not None:
+                msg += f" Fixed in {minutes:g} min this time vs {original:g} min originally."
         if redacted:
             msg += f" Redacted {redacted} secret(s) before saving."
-        log.info("save_fix project=%s id=%s new=%s seen=%s redacted=%s",
-                 project, fix_id, is_new, times_seen, redacted)
+        log.info("save_fix project=%s id=%s new=%s seen=%s redacted=%s minutes=%s",
+                 project, fix_id, is_new, times_seen, redacted, minutes)
         return SaveResult(id=fix_id, is_new=is_new, times_seen=times_seen, fingerprint=fp,
-                          category=cat, redacted_secrets=redacted, message=msg)
+                          category=cat, redacted_secrets=redacted, message=msg, minutes_to_fix=minutes)
+
+    def _measure_from_search(self, conn: sqlite3.Connection, err: str, fp: str, fix_id: int,
+                             when: str) -> tuple[int | None, float | None]:
+        """Find the AI's most recent unconsumed search for this error; minutes since then."""
+        since = (datetime.fromisoformat(when.replace("Z", "+00:00"))
+                 - timedelta(minutes=MAX_MEASURED_MINUTES)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        rows = conn.execute(
+            "SELECT * FROM searches WHERE occurrence_id IS NULL AND searched_at >= ? AND searched_at <= ? "
+            "ORDER BY searched_at DESC LIMIT 20", (since, when)).fetchall()
+        for r in rows:
+            if (r["query_fp"] == fp or r["top_fix_id"] == fix_id and r["match"] in ("exact", "near")
+                    or query_matches_error(r["query"], err)):
+                start = datetime.fromisoformat(r["searched_at"].replace("Z", "+00:00"))
+                end = datetime.fromisoformat(when.replace("Z", "+00:00"))
+                return int(r["id"]), max(0.0, (end - start).total_seconds() / 60)
+        return None, None
 
     def mark_fix_result(self, fix_id: int, worked: bool) -> Fix:
         col = "worked_count" if worked else "failed_count"
@@ -247,7 +281,7 @@ class Store:
         return out
 
     def search(self, query: str, project: str | None = None, limit: int = 5,
-               category: str | None = None) -> list[SearchHit]:
+               category: str | None = None, record: bool = False) -> list[SearchHit]:
         """Exact fingerprint match first, then FTS5/BM25 ranked by feedback and frequency."""
         query = (query or "").strip()
         limit = max(1, min(limit, 100))
@@ -299,6 +333,13 @@ class Store:
 
             ranked = sorted(hits.values(), key=lambda h: h.score, reverse=True)[:limit]
             projects = self._projects_for(conn, [h.fix.id for h in ranked])
+            if record:  # the AI's search starts the clock for measuring time-to-fix
+                top = ranked[0] if ranked else None
+                conn.execute(
+                    "INSERT INTO searches (query, query_fp, project, searched_at, top_fix_id, match) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (clean_query[:4000], fp, project, utcnow(),
+                     top.fix.id if top else None, top.match if top else None))
         for h in ranked:
             h.projects = projects.get(h.fix.id, [h.fix.project])
         log.info("search q=%r project=%s hits=%d", query[:80], project, len(ranked))
@@ -400,6 +441,25 @@ class Store:
             projects = self._projects_for(conn, [r["fix_id"] for r in rows])
         return [RepeatOffender(**dict(r), projects=projects.get(r["fix_id"], [])) for r in rows]
 
+    @staticmethod
+    def _measured_savings(conn: sqlite3.Connection, first_occ: set[int],
+                          since: str | None = None) -> tuple[int, float]:
+        """(repeats with a measured time, minutes saved on them): original time minus reuse time."""
+        sql = ("SELECT o.id, o.minutes_to_fix, f.original_minutes FROM occurrences o "
+               "JOIN fixes f ON f.id = o.fix_id "
+               "WHERE o.minutes_to_fix IS NOT NULL AND f.original_minutes IS NOT NULL")
+        params: list[object] = []
+        if since:
+            sql += " AND o.seen_at >= ?"
+            params.append(since)
+        n, saved = 0, 0.0
+        for r in conn.execute(sql, params).fetchall():
+            if r["id"] in first_occ:
+                continue
+            n += 1
+            saved += max(0.0, r["original_minutes"] - r["minutes_to_fix"])
+        return n, saved
+
     def stats(self, now: datetime | None = None) -> Stats:
         now = now or datetime.now(timezone.utc)
         week_ago = (now - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -415,6 +475,7 @@ class Store:
             first_occ = {r[0] for r in conn.execute(
                 "SELECT MIN(id) FROM occurrences GROUP BY fix_id").fetchall()}
             occ_rows = conn.execute("SELECT id, seen_at FROM occurrences").fetchall()
+            measured = self._measured_savings(conn, first_occ)
 
         # Weekly buckets for the last 16 weeks (Monday start).
         monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -431,6 +492,7 @@ class Store:
 
         repeats = total_occ - total_fixes
         mpr = config.minutes_per_repeat()
+        n_measured, saved_measured = measured
         return Stats(
             total_fixes=total_fixes,
             total_projects=total_projects,
@@ -439,7 +501,9 @@ class Store:
             fixes_this_week=new_week,
             repeats_this_week=max(0, occ_week - new_week),
             minutes_per_repeat=mpr,
-            time_saved_minutes=repeats * mpr,
+            time_saved_minutes=round(saved_measured + (repeats - n_measured) * mpr),
+            measured_repeats=n_measured,
+            measured_saved_minutes=round(saved_measured, 1),
             top_categories=[CategoryCount(category=r["category"], count=r["count"]) for r in cats],
             weekly=[WeekBucket(week_start=k, new=v[0], repeats=v[1]) for k, v in buckets.items()],
         )

@@ -161,6 +161,17 @@ ENTRIES: list[Entry] = [
 ]
 
 
+# Measured time-to-fix (minutes) for some entries, keyed by days_ago: the first fix is slow, reuse
+# through DejaFix is fast. Entries without a value stay unmeasured (the 15-minute assumption applies).
+MINUTES: dict[float, float] = {
+    118: 45, 64: 4, 9: 3, 2: 2,        # SSH publickey: 45 min the first time, then minutes
+    116: 20, 8.9: 3, 1.9: 2,           # protected branch
+    112: 35, 40: 5, 6: 4,              # CORS
+    100: 25, 33: 3, 4: 2,              # docker port already allocated
+    117.5: 10, 63.7: 2, 8.8: 2,        # push rejected (fetch first)
+}
+
+
 def seed(store: Store, reset: bool = False, now: datetime | None = None) -> int:
     """Insert the demo history. Returns the number of occurrences written."""
     if reset:
@@ -172,7 +183,8 @@ def seed(store: Store, reset: bool = False, now: datetime | None = None) -> int:
         jitter = timedelta(minutes=(i * 53) % 150)  # varied times of day, always in the past
         when = (now - timedelta(days=e.days_ago) - jitter).strftime("%Y-%m-%dT%H:%M:%SZ")
         r = store.save_fix(project=e.project, error_message=e.error, cause=e.cause, fix=e.fix,
-                           commands=e.commands, tags=e.tags, tool_context=e.client, seen_at=when)
+                           commands=e.commands, tags=e.tags, tool_context=e.client, seen_at=when,
+                           minutes_spent=MINUTES.get(e.days_ago))
         if e.worked is not None:
             ids[r.id] = e.worked
     for fix_id, worked in ids.items():

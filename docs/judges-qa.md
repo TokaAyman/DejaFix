@@ -53,8 +53,10 @@ The latest confirmed fix wins on a repeat; `mark_fix_result` lowers fixes that s
 dashboard shows worked/failed counts per fix.
 
 **Is the time-saved number real?**
-Repeats are counted from data; the 15 minutes per repeat is a stated, configurable assumption shown on
-the dashboard. Measuring real time saved is listed as future work. The demo data is fictional.
+Partly measured. When the AI calls `search_past_errors` before debugging, DejaFix starts a clock; the
+matching `save_fix` stops it. That gives the time the first fix took and the time each reuse took, and
+saved time = original − reuse. Repeats without a measurement count as a stated, configurable 15 minutes,
+and the dashboard says how many repeats were measured. The demo data (and its timings) is fictional.
 
 **What did AI tools do in this project?**
 Claude Code was used as an AI coding assistant for writing and testing code. The idea, scope, product

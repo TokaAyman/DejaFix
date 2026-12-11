@@ -30,8 +30,10 @@ export function StatTiles({ stats }: { stats: Stats }) {
       <Tile label="Projects" value={String(stats.total_projects)} note={`${stats.total_occurrences} errors logged`} />
       <Tile label="Repeats caught" value={String(stats.repeats_caught)} accent="repeat"
             note={`${stats.repeats_this_week} this week`} />
-      <Tile label="Est. time saved" value={`≈ ${saved}`}
-            note={`assumes ${stats.minutes_per_repeat} min per repeat`} />
+      <Tile label="Time saved" value={`≈ ${saved}`}
+            note={stats.measured_repeats > 0
+              ? `measured on ${stats.measured_repeats} of ${stats.repeats_caught} repeats, ${stats.minutes_per_repeat} min assumed for the rest`
+              : `assumes ${stats.minutes_per_repeat} min per repeat`} />
     </div>
   )
 }
@@ -343,12 +345,28 @@ export function FixDrawer({ id, onClose }: { id: number | null; onClose: () => v
                   </p>
                 </Section>
                 <Section title={`Seen ${f.times_seen} time${f.times_seen === 1 ? '' : 's'}`}>
+                  {(() => {
+                    const reuse = f.occurrences.slice(1).map((o) => o.minutes_to_fix).filter((m): m is number => m != null)
+                    if (f.original_minutes == null || reuse.length === 0) return null
+                    const avg = reuse.reduce((a, b) => a + b, 0) / reuse.length
+                    return (
+                      <p className="mb-2 rounded-lg bg-surface-2 px-3 py-2 text-[13px] text-ink">
+                        First fix took <b>{f.original_minutes} min</b>; with DejaFix it took <b>{avg.toFixed(0)} min</b> on
+                        average ({reuse.length}× reused, measured).
+                      </p>
+                    )
+                  })()}
                   <ol className="relative ml-1.5 border-l border-line">
                     {f.occurrences.map((o, i) => (
                       <li key={o.id} className="relative py-1.5 pl-4 text-[13px]">
                         <span className={`absolute top-3 -left-[4.5px] h-2 w-2 rounded-full ${i === 0 ? 'bg-new' : 'bg-repeat'}`} aria-hidden />
                         <span className="font-medium text-ink">{o.project}</span>
                         <span className="text-muted"> · {formatDate(o.seen_at, true)}{o.tool_context ? ` · via ${o.tool_context}` : ''}</span>
+                        {o.minutes_to_fix != null && (
+                          <span className={`ml-1 text-[12px] font-medium ${i === 0 ? 'text-muted' : 'text-good'}`}>
+                            · fixed in {o.minutes_to_fix} min
+                          </span>
+                        )}
                         {i === 0 && <span className="ml-1 text-[12px] text-muted">(first fix)</span>}
                       </li>
                     ))}

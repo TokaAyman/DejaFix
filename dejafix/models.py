@@ -24,6 +24,7 @@ class Fix(BaseModel):
     worked: bool | None = Field(None, description="Latest feedback: did the fix work?")
     worked_count: int = 0
     failed_count: int = 0
+    original_minutes: float | None = Field(None, description="Measured time to fix it the first time.")
 
 
 class Occurrence(BaseModel):
@@ -32,6 +33,7 @@ class Occurrence(BaseModel):
     project: str
     seen_at: str
     tool_context: str | None = None
+    minutes_to_fix: float | None = Field(None, description="Measured time to fix this occurrence.")
 
 
 class FixDetail(Fix):
@@ -47,6 +49,7 @@ class SaveResult(BaseModel):
     category: str
     redacted_secrets: int = Field(description="How many secrets were stripped before saving.")
     message: str
+    minutes_to_fix: float | None = Field(None, description="Measured or reported minutes to fix, if known.")
 
 
 class SearchHit(BaseModel):
@@ -141,6 +144,8 @@ class Stats(BaseModel):
     fixes_this_week: int
     repeats_this_week: int
     minutes_per_repeat: int
-    time_saved_minutes: int
+    time_saved_minutes: int = Field(description="Measured savings plus minutes_per_repeat for unmeasured repeats.")
+    measured_repeats: int = 0
+    measured_saved_minutes: float = 0
     top_categories: list[CategoryCount]
     weekly: list[WeekBucket]

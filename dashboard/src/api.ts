@@ -17,6 +17,7 @@ export interface Fix {
   worked: boolean | null
   worked_count: number
   failed_count: number
+  original_minutes: number | null
 }
 
 export interface Occurrence {
@@ -25,6 +26,7 @@ export interface Occurrence {
   project: string
   seen_at: string
   tool_context: string | null
+  minutes_to_fix: number | null
 }
 
 export interface FixDetail extends Fix {
@@ -81,6 +83,8 @@ export interface Stats {
   repeats_this_week: number
   minutes_per_repeat: number
   time_saved_minutes: number
+  measured_repeats: number
+  measured_saved_minutes: number
   top_categories: { category: string; count: number }[]
   weekly: { week_start: string; new: number; repeats: number }[]
 }

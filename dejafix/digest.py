@@ -33,6 +33,8 @@ def build_digest(store: Store, days: int = 7, now: datetime | None = None) -> Di
                WHERE o.seen_at >= ? ORDER BY o.seen_at""",
             (start,),
         ).fetchall()
+        first_occ = {r[0] for r in conn.execute("SELECT MIN(id) FROM occurrences GROUP BY fix_id").fetchall()}
+        n_measured, saved_measured = Store._measured_savings(conn, first_occ, since=start)
 
     per_fix: dict[int, list] = defaultdict(list)
     for r in rows:
@@ -70,7 +72,7 @@ def build_digest(store: Store, days: int = 7, now: datetime | None = None) -> Di
     d = Digest(
         days=days, period_start=start, period_end=now.strftime(_ISO),
         errors_logged=len(rows), new_fixes=len(new_ids), repeats_caught=len(repeat_events),
-        time_saved_minutes=len(repeat_events) * mpr, minutes_per_repeat=mpr,
+        time_saved_minutes=round(saved_measured + (len(repeat_events) - n_measured) * mpr), minutes_per_repeat=mpr,
         active_projects=list(dict.fromkeys(r["project"] for r in rows)),
         top_repeats=top_repeats, new_this_period=[item(fid) for fid in new_ids][:5],
         suggestions=suggestions[:4], markdown="",
@@ -87,7 +89,7 @@ def to_markdown(d: Digest) -> str:
         f"- **{d.errors_logged}** errors logged in **{len(d.active_projects)}** project(s)"
         + (f": {', '.join(d.active_projects)}" if d.active_projects else ""),
         f"- **{d.new_fixes}** new fixes, **{d.repeats_caught}** repeats caught "
-        f"(≈ {saved} saved at {d.minutes_per_repeat} min per repeat)",
+        f"(≈ {saved} saved: measured where timed, {d.minutes_per_repeat} min assumed otherwise)",
     ]
     if d.top_repeats:
         out += ["", "### Kept coming back"]

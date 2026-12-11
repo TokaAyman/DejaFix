@@ -52,6 +52,7 @@ class FixIn(BaseModel):
     category: str | None = None
     tool_context: str | None = None
     seen_at: str | None = Field(None, description="ISO timestamp; defaults to now (used by import).")
+    minutes_spent: float | None = Field(None, ge=0, le=600, description="Minutes spent fixing, if known.")
 
 
 class ResultIn(BaseModel):
@@ -210,7 +211,7 @@ def create_app(store: Store | None = None) -> FastAPI:
             return store.save_fix(project=body.project, error_message=body.error_message, fix=body.fix,
                                   cause=body.cause, commands=body.commands, tags=body.tags,
                                   category=body.category, tool_context=body.tool_context or "api",
-                                  seen_at=body.seen_at)
+                                  seen_at=body.seen_at, minutes_spent=body.minutes_spent)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 

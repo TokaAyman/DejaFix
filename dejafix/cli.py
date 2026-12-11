@@ -120,6 +120,7 @@ def _load_import(path: Path) -> list[dict[str, Any]]:
                 "category": item.get("category"),
                 "tool_context": item.get("tool_context") or "import",
                 "seen_at": item.get("seen_at") or item.get("created_at"),
+                "minutes_spent": item.get("minutes_spent"),
             })
         except KeyError as e:
             raise SystemExit(f"Item {i}: missing field {e}") from e
