@@ -14,8 +14,15 @@
 ## Next
 - M3: Dashboard (React + Vite + TS + Tailwind) built into `dejafix/static`.
 
+## Hackathon constraints (Agent Stack 48, track: Tools & Toolkits for AI Agents)
+- **Internal deadline: Sat Dec 13, 4 PM Cairo** (site says 5 PM / 6 PM in different places).
+- Submit: public GitHub repo, working demo URL, recorded demo video, cover image, project page
+  (description, technical architecture, use case, integrations, tags).
+- Demo + committed data must be fictional (no author personal data). Demo dev persona: "sam".
+- No secrets in git (.env ignored, .env.example shipped). Nothing that games the community vote.
+
 ## Blockers / open questions
-- Hackathon page is JS-rendered; need the official rules/Wellknown prize text from the user.
+- Wellknown prize requirements still unknown; research their docs at M4.
 
 ## Notes
 - mcp SDK 2.x: `FastMCP` was renamed to `MCPServer` (`from mcp.server import MCPServer`).

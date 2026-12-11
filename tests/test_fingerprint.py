@@ -9,7 +9,7 @@ def test_same_ssh_error_in_different_projects_matches() -> None:
 
 
 def test_paths_and_line_numbers_are_ignored() -> None:
-    a = 'File "C:\\Users\\ayman\\proj-a\\app\\main.py", line 12, in <module>\nModuleNotFoundError: No module named \'fastapi\''
+    a = 'File "C:\\Users\\alex\\proj-a\\app\\main.py", line 12, in <module>\nModuleNotFoundError: No module named \'fastapi\''
     b = 'File "/home/runner/work/proj-b/src/main.py", line 98, in <module>\nModuleNotFoundError: No module named \'fastapi\''
     assert fingerprint(a) == fingerprint(b)
 
@@ -23,7 +23,7 @@ def test_ports_ids_and_timestamps_are_ignored() -> None:
 
 
 def test_remote_urls_with_different_repos_match() -> None:
-    a = "remote: The project you were looking for could not be found. fatal: repository 'https://gitlab.com/ayman/shop-api.git/' not found"
+    a = "remote: The project you were looking for could not be found. fatal: repository 'https://gitlab.com/alex/shop-api.git/' not found"
     b = "remote: The project you were looking for could not be found. fatal: repository 'https://gitlab.com/team/portfolio.git/' not found"
     assert fingerprint(a) == fingerprint(b)
 

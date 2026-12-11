@@ -55,7 +55,7 @@ def test_normal_error_text_is_untouched() -> None:
     texts = [
         "git@gitlab.com: Permission denied (publickey).",
         "ModuleNotFoundError: No module named 'fastapi'",
-        "fatal: repository 'https://gitlab.com/ayman/shop-api.git/' not found",
+        "fatal: repository 'https://gitlab.com/alex/shop-api.git/' not found",
         "File /usr/local/lib/python3.12/site-packages/some_package/module_name/file.py line 3",
         "commit 9fceb02d0ae598e95dc970b74767f19372d61af8",  # 40-char git SHA is not a secret
         "Use the password reset page",
