@@ -7,6 +7,7 @@ One process, one port, one SQLite file:
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 from contextlib import asynccontextmanager
@@ -15,11 +16,12 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
+from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import __version__, config
+from . import __version__, config, discovery
 from .mcp_server import build_server
 from .models import (
     Fix,
@@ -69,10 +71,42 @@ def _transport_security() -> TransportSecuritySettings | None:
     )
 
 
+class TokenGate:
+    """Optional bearer-token guard (pure ASGI, so SSE/MCP streaming is untouched).
+
+    Protects every write under /api/ and the whole /mcp endpoint. Reads (dashboard,
+    health, discovery docs) stay public.
+    """
+
+    def __init__(self, app: ASGIApp, token: str) -> None:
+        self.app = app
+        self.expected = f"Bearer {token}".encode()
+
+    @staticmethod
+    def _protected(method: str, path: str) -> bool:
+        if method == "OPTIONS":
+            return False
+        if path == "/mcp" or path == "/mcp/":
+            return True
+        return path.startswith("/api/") and method not in ("GET", "HEAD")
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and self._protected(scope["method"], scope["path"]):
+            auth = dict(scope["headers"]).get(b"authorization", b"")
+            if not hmac.compare_digest(auth, self.expected):
+                body = b'{"detail":"Missing or invalid token. Send Authorization: Bearer <DEJAFIX_API_TOKEN>."}'
+                await send({"type": "http.response.start", "status": 401, "headers": [
+                    (b"content-type", b"application/json"), (b"www-authenticate", b"Bearer")]})
+                await send({"type": "http.response.body", "body": body})
+                return
+        await self.app(scope, receive, send)
+
+
 def create_app(store: Store | None = None) -> FastAPI:
     store = store or Store()
     mcp = build_server(store)
     mcp_http = mcp.streamable_http_app(transport_security=_transport_security())
+    token = config.api_token()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -94,12 +128,38 @@ def create_app(store: Store | None = None) -> FastAPI:
         allow_headers=["*"],
         expose_headers=["Mcp-Session-Id"],
     )
+    if token:
+        app.add_middleware(TokenGate, token=token)
+        log.info("API token enabled: writes and /mcp require a bearer token")
 
     # ------------------------------------------------------------------ routes
 
     @app.get("/health")
     def health() -> dict[str, object]:
-        return {"status": "ok", "version": __version__, "fixes": store.count()}
+        return {"status": "ok", "version": __version__, "fixes": store.count(),
+                "auth": "token" if token else "open"}
+
+    # ------------------------------------------------- MCP discovery (SEP-2127)
+
+    def _base_url(request: Request) -> str:
+        return config.public_url() or str(request.base_url).rstrip("/")
+
+    def _discovery(request: Request, doc: dict[str, object], media_type: str) -> Response:
+        body, etag = discovery.encode(doc)
+        headers = {**discovery.CORS_HEADERS, "ETag": etag}
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers=headers)
+        return Response(body, media_type=media_type, headers=headers)
+
+    @app.get("/mcp/server-card", tags=["discovery"])
+    def server_card(request: Request) -> Response:
+        """MCP Server Card: public metadata describing this server (no credentials)."""
+        return _discovery(request, discovery.server_card(_base_url(request)), "application/mcp-server-card+json")
+
+    @app.get("/.well-known/ai-catalog.json", tags=["discovery"])
+    def ai_catalog(request: Request) -> Response:
+        """Domain-level discovery: points to the Server Card."""
+        return _discovery(request, discovery.ai_catalog(_base_url(request)), "application/ai-catalog+json")
 
     @app.get("/api/fixes", response_model=list[Fix])
     def list_fixes(

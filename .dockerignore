@@ -1,0 +1,17 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+*.db
+*.db-*
+.env
+.env.*
+dashboard/node_modules
+dashboard/dist
+dejafix/static
+tests
+docs
+scripts
+*.md
+!README.md

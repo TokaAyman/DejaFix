@@ -1,0 +1,21 @@
+# Render Blueprint: New > Blueprint > pick this repo. Free plan, Docker runtime.
+# Free web services sleep after 15 min idle (~1 min cold start) and their disk is wiped
+# on every restart/redeploy, so the app re-seeds the fictional demo data at startup.
+services:
+  - type: web
+    name: dejafix
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health
+    envVars:
+      - key: DEJAFIX_DB
+        value: /tmp/dejafix.db
+      - key: DEJAFIX_SEED_ON_START
+        value: "1"
+      - key: DEJAFIX_MAX_FIXES
+        value: "500"
+      # Optional: uncomment to require `Authorization: Bearer <token>` for writes and /mcp.
+      # Render generates a random value; read it in the dashboard (Environment tab).
+      # - key: DEJAFIX_API_TOKEN
+      #   generateValue: true

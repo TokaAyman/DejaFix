@@ -33,4 +33,28 @@ def seed_on_start() -> bool:
 
 def allowed_hosts() -> list[str]:
     raw = os.environ.get("DEJAFIX_ALLOWED_HOSTS", "")
-    return [h.strip() for h in raw.split(",") if h.strip()]
+    hosts = [h.strip() for h in raw.split(",") if h.strip()]
+    # Render injects the service's public hostname; accept it automatically.
+    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+    if render_host and render_host not in hosts and hosts != ["*"]:
+        hosts.append(render_host)
+    return hosts
+
+
+def public_url() -> str | None:
+    """Public base URL (no trailing slash) for discovery documents, if known."""
+    url = os.environ.get("DEJAFIX_PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or ""
+    return url.rstrip("/") or None
+
+
+def api_token() -> str | None:
+    """Optional shared secret. When set, writes and /mcp require `Authorization: Bearer <token>`."""
+    return os.environ.get("DEJAFIX_API_TOKEN") or None
+
+
+def max_fixes() -> int:
+    """Safety cap for public demos (0 = unlimited)."""
+    try:
+        return int(os.environ.get("DEJAFIX_MAX_FIXES", "0"))
+    except ValueError:
+        return 0

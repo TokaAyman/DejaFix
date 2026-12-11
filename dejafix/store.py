@@ -122,6 +122,9 @@ class Store:
                 "SELECT * FROM fixes WHERE error_fingerprint = ?", (fp,)
             ).fetchone() or self._find_near(conn, err)
             if existing is None:
+                cap = config.max_fixes()
+                if cap and conn.execute("SELECT COUNT(*) FROM fixes").fetchone()[0] >= cap:
+                    raise ValueError(f"This DejaFix instance is full ({cap} fixes, demo safety limit).")
                 cur = conn.execute(
                     """INSERT INTO fixes (project, error_message, error_fingerprint, category, cause,
                            fix, commands, tags, tool_context, created_at, last_seen_at, times_seen)
