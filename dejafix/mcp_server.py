@@ -1,0 +1,227 @@
+"""DejaFix MCP server: exposes the fix-history store to any MCP client.
+
+Run locally over stdio (default):   dejafix-mcp
+Run over streamable HTTP:           dejafix-mcp --http --port 8000   (or mount via dejafix.api)
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from typing import Annotated, Any
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from pydantic import Field
+
+from . import __version__
+from .models import Fix, ProjectSummary, RepeatOffender, SaveResult, SearchResult, TimelineEvent
+from .store import NotFoundError, Store
+
+log = logging.getLogger("dejafix.mcp")
+
+REPO_URL = "https://github.com/your-username/dejafix"
+
+INSTRUCTIONS = """\
+DejaFix is the user's long-term memory of errors they have already fixed, across all their projects.
+
+Follow these rules on every coding task:
+1. BEFORE debugging ANY error (stack trace, failed command, failed build/install/push, HTTP error),
+   call `search_past_errors` with the key error text. If a past fix matches, try that fix first
+   and tell the user it came from DejaFix (mention the original project and date).
+2. AFTER an error is confirmed fixed (the command/test/build now succeeds), call `save_fix` with
+   the project name (the repo/folder name), the original error message, the root cause, the fix,
+   and the exact commands used. Do this without being asked. Never include secrets; DejaFix also
+   redacts tokens and keys automatically.
+3. If you reused a fix from DejaFix, call `mark_fix_result` with worked=true or worked=false.
+Keep it quiet and fast: one search before debugging, one save after fixing.
+"""
+
+ReadOnly = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+
+
+def _client_name(ctx: Context | None) -> str | None:
+    """Best-effort name of the connected MCP client (e.g. 'claude-code')."""
+    if ctx is None:
+        return None
+    try:
+        params = ctx.session.client_params
+        info = getattr(params, "client_info", None) or getattr(params, "clientInfo", None)
+        return getattr(info, "name", None)
+    except Exception:  # noqa: BLE001 - purely informational
+        return None
+
+
+def _summarize(hits: list[Any], query: str) -> str:
+    if not hits:
+        return f"No past fixes found for: {query[:120]!r}. Debug normally, then call save_fix."
+    lines = [f"Found {len(hits)} past fix(es). Best match first:"]
+    for i, h in enumerate(hits, 1):
+        f = h.fix
+        where = ", ".join(h.projects) or f.project
+        verdict = {True: " [worked before]", False: " [did NOT work last time]", None: ""}[f.worked]
+        lines.append(
+            f"{i}. #{f.id} ({h.match}, seen {f.times_seen}x in {where}, last {f.last_seen_at[:10]}){verdict}\n"
+            f"   error: {f.error_message[:160]}\n"
+            f"   cause: {f.cause[:200] or '-'}\n"
+            f"   fix:   {f.fix[:300]}"
+            + (f"\n   cmds:  {f.commands[:300]}" if f.commands else "")
+        )
+    return "\n".join(lines)
+
+
+def build_server(store: Store | None = None) -> MCPServer:
+    """Create the MCP server. `store` is injectable for tests."""
+    _store = store
+    mcp = MCPServer(
+        name="dejafix",
+        title="DejaFix - error fix memory",
+        description="Memory of every error you have already fixed: search past fixes before debugging, "
+                    "save new fixes after solving, across all your projects.",
+        instructions=INSTRUCTIONS,
+        website_url=REPO_URL,
+        version=__version__,
+    )
+
+    def st() -> Store:
+        nonlocal _store
+        if _store is None:
+            _store = Store()
+        return _store
+
+    @mcp.tool(
+        title="Save a confirmed fix",
+        description="Save an error and how it was fixed, after the fix is confirmed to work. Call this "
+                    "automatically after every solved error. If the same error was seen before (in any "
+                    "project) it is counted as a repeat instead of a duplicate. Secrets are redacted.",
+    )
+    def save_fix(
+        project: Annotated[str, Field(description="Project/repo name, e.g. the git repo folder name.")],
+        error_message: Annotated[str, Field(description="The original error text (key lines of output).")],
+        cause: Annotated[str, Field(description="Root cause in one or two sentences.")],
+        fix: Annotated[str, Field(description="What fixed it, written so it can be reused next time.")],
+        commands: Annotated[str | None, Field(description="Exact shell commands used, one per line.")] = None,
+        tags: Annotated[list[str] | None, Field(description="Short keywords, e.g. ['ssh','gitlab'].")] = None,
+        category: Annotated[str | None, Field(
+            description="Optional: git, auth, network, build, dependency, config, runtime, other. "
+                        "Guessed automatically when omitted.")] = None,
+        ctx: Context | None = None,
+    ) -> SaveResult:
+        log.info("tool save_fix project=%s", project)
+        try:
+            return st().save_fix(project=project, error_message=error_message, cause=cause, fix=fix,
+                                 commands=commands, tags=tags, category=category,
+                                 tool_context=_client_name(ctx))
+        except ValueError as e:
+            raise ToolError(str(e)) from e
+
+    @mcp.tool(
+        title="Search past errors",
+        description="Search the user's history of fixed errors. Call this FIRST, before debugging any "
+                    "error, with the key error text. Returns ranked past fixes (exact repeats first) "
+                    "with cause, fix, commands, project and how often it happened.",
+        annotations=ReadOnly,
+    )
+    def search_past_errors(
+        query: Annotated[str, Field(description="Error text or a short description of the problem.")],
+        project: Annotated[str | None, Field(description="Only search within this project.")] = None,
+        limit: Annotated[int, Field(ge=1, le=20, description="Max results.")] = 5,
+    ) -> Annotated[CallToolResult, SearchResult]:
+        log.info("tool search_past_errors q=%r project=%s", query[:80], project)
+        hits = st().search(query, project=project, limit=limit)
+        result = SearchResult(summary=_summarize(hits, query), hits=hits)
+        # Text for the model to read; structured data for clients/UIs that use it.
+        return CallToolResult(content=[TextContent(type="text", text=result.summary)],
+                              structured_content=result.model_dump())
+
+    @mcp.tool(title="List projects", description="List all projects with how many errors were fixed in each.",
+              annotations=ReadOnly)
+    def list_projects() -> list[ProjectSummary]:
+        log.info("tool list_projects")
+        return st().list_projects()
+
+    @mcp.tool(
+        title="Project timeline",
+        description="Chronological list (newest first) of errors fixed or repeated in one project.",
+        annotations=ReadOnly,
+    )
+    def get_project_timeline(
+        project: Annotated[str, Field(description="Project name, see list_projects.")],
+    ) -> list[TimelineEvent]:
+        log.info("tool get_project_timeline project=%s", project)
+        events = st().timeline(project)
+        if not events:
+            known = ", ".join(p.project for p in st().list_projects()) or "none yet"
+            raise ToolError(f"No history for project '{project}'. Known projects: {known}")
+        return events
+
+    @mcp.tool(
+        title="Repeat offenders",
+        description="The errors that keep coming back, most frequent first, with the projects they hit.",
+        annotations=ReadOnly,
+    )
+    def get_repeat_offenders(
+        limit: Annotated[int, Field(ge=1, le=50, description="Max results.")] = 10,
+    ) -> list[RepeatOffender]:
+        log.info("tool get_repeat_offenders limit=%s", limit)
+        return st().repeat_offenders(limit)
+
+    @mcp.tool(
+        title="Mark fix result",
+        description="Record whether a reused fix worked. Fixes that failed rank lower in future searches.",
+        annotations=ToolAnnotations(idempotentHint=False, destructiveHint=False, openWorldHint=False),
+    )
+    def mark_fix_result(
+        id: Annotated[int, Field(description="Fix id from search_past_errors.")],
+        worked: Annotated[bool, Field(description="True if the fix solved the problem again.")],
+    ) -> Fix:
+        log.info("tool mark_fix_result id=%s worked=%s", id, worked)
+        try:
+            return st().mark_fix_result(id, worked)
+        except NotFoundError as e:
+            raise ToolError(str(e)) from e
+
+    @mcp.resource("dejafix://recent", name="recent_fixes", title="Recent fixes",
+                  description="The 10 most recently seen fixes.", mime_type="application/json")
+    def recent_fixes() -> str:
+        log.info("resource dejafix://recent")
+        import json
+        return json.dumps([f.model_dump() for f in st().recent(10)], indent=2)
+
+    @mcp.resource("dejafix://fix/{fix_id}", name="fix_detail", title="Fix detail",
+                  description="One fix with every occurrence.", mime_type="application/json")
+    def fix_detail(fix_id: int) -> str:
+        log.info("resource dejafix://fix/%s", fix_id)
+        return st().get_fix(int(fix_id)).model_dump_json(indent=2)
+
+    @mcp.prompt(name="debug_with_memory", title="Debug with DejaFix memory",
+                description="Check past fixes for an error before debugging it.")
+    def debug_with_memory(error: str) -> str:
+        return (f"I hit this error:\n\n{error}\n\nFirst call search_past_errors with the key lines. "
+                "If a past fix matches, apply it and tell me which project it came from. Otherwise "
+                "debug it, and once it is fixed call save_fix with cause, fix and commands.")
+
+    return mcp
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="dejafix-mcp", description="DejaFix MCP server")
+    parser.add_argument("--http", action="store_true", help="Serve streamable HTTP instead of stdio")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args(argv)
+    # stdout is the MCP channel in stdio mode, so all logs go to stderr.
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    server = build_server()
+    if args.http:
+        server.run(transport="streamable-http", host=args.host, port=args.port)
+    else:
+        server.run()
+
+
+if __name__ == "__main__":
+    main()

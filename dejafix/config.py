@@ -7,7 +7,9 @@ from pathlib import Path
 
 
 def db_path() -> Path:
-    return Path(os.environ.get("DEJAFIX_DB", "./dejafix.db")).expanduser()
+    # Default lives in the home folder, NOT the current directory: MCP clients start the
+    # server inside each project, and a per-project DB would defeat cross-project memory.
+    return Path(os.environ.get("DEJAFIX_DB") or "~/.dejafix/dejafix.db").expanduser()
 
 
 def minutes_per_repeat() -> int:
