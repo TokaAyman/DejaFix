@@ -54,7 +54,7 @@ next request; the disk is not persistent here either, so the demo is re-seeded o
    Render reads `render.yaml` and proposes one free web service named `dejafix`. Click **Apply**.
    (If the name is taken Render adds a suffix; your URL is shown on the service page.)
 3. Wait for the Docker build (~3-5 min). The **Logs** tab should end with
-   `seeded demo database with 35 entries` and `Uvicorn running on http://0.0.0.0:...`.
+   `seeded demo database with 34 entries` and `Uvicorn running on http://0.0.0.0:...`.
 4. Open `https://<your-service>.onrender.com`: the dashboard with demo data.
 5. Check `https://<your-service>.onrender.com/health` and `/mcp/server-card`.
 

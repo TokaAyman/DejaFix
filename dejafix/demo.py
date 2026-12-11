@@ -105,9 +105,6 @@ ENTRIES: list[Entry] = [
     Entry(58, "ml-notebook", "ERROR: Cannot install pandas==2.2.3 and numpy==2.1.0 because these package versions have conflicting dependencies.\nERROR: ResolutionImpossible: for help visit https://pip.pypa.io/en/latest/topics/dependency-resolution/",
           "Pinned numpy outside the range the pandas wheel supports.", "Unpin numpy and let pip choose a compatible version, then freeze again.",
           "pip install pandas==2.2.3 numpy\npip freeze > requirements.txt", "pip,numpy", client="cursor", worked=True),
-    Entry(57, "ml-notebook", "pip._vendor.urllib3.exceptions.SSLError: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1006)",
-          "University network proxy re-signs TLS traffic.", "Point pip at the proxy CA bundle instead of disabling verification.",
-          "pip config set global.cert C:\\certs\\campus-ca.pem", "pip,ssl,proxy"),
 
     # --- Web / CORS --------------------------------------------------------------------------
     Entry(112, "shop-api", "Access to fetch at 'http://localhost:8000/api/products' from origin 'http://localhost:5173' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
