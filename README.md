@@ -51,8 +51,13 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
 
 ## Highlights
 
+### Core
+
 - **Works with any MCP client**: Claude Code, Claude Desktop, claude.ai (custom connector, all plans),
-  Antigravity, Cursor. Local **stdio** *and* remote **streamable HTTP** at `/mcp`.
+  Antigravity, Cursor. Local **stdio** *and* remote **streamable HTTP** at `/mcp`. 7 tools, a resource
+  and a prompt.
+- **Automatic capture**: the server's instructions tell the AI to search before debugging and save after
+  fixing, backed by a `CLAUDE.md` / `AGENTS.md` snippet and an optional Claude Code hook. No manual logging.
 - **Repeat detection**: errors are normalised (paths, line numbers, hashes, UUIDs, timestamps, ports,
   usernames, repo URLs stripped) and fingerprinted, with a **fuzzy near-duplicate** fallback
   (token overlap) measured on realistic data.
@@ -62,29 +67,45 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   AWS `AKIA…`, Slack, Google, Stripe, npm, JWTs, private-key blocks, `Authorization` headers,
   `password=` / `api_key:` values, credentials inside URLs (`https://oauth2:TOKEN@gitlab.com`), long
   high-entropy strings. Unit-tested, including "normal error text is left alone".
+- **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
+  weekly activity, repeat offenders, project timeline, search with highlighted matches, fix detail with
+  copyable commands, dark mode, mobile.
+
+### Extras
+
 - **Measured time saved**: `search_past_errors` starts a clock and `save_fix` stops it, so DejaFix
   records how long the first fix took and how long each reuse took (or the AI passes `minutes_spent`).
-  The dashboard shows "first fix 45 min, with DejaFix 3 min" per error.
-- **Optional semantic search** (`DEJAFIX_EMBEDDINGS=local`, `pip install -e ".[embeddings]"`): a small
-  local embedding model (fastembed `bge-small-en-v1.5`, or sentence-transformers) finds fixes described in
-  different words, fused with keyword ranking by Reciprocal Rank Fusion. On 5 plain-English questions over
-  the demo data the right fix ranked first 5/5 vs 4/5 keyword-only (small sample). Off by default; falls
-  back to full-text search if the library is missing. Runs locally, not on the free demo host.
+  The dashboard shows "first fix 45 min, with DejaFix 3 min"; unmeasured repeats count as a stated 15 min.
+- **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
+  tool (`get_weekly_digest`), API, CLI and a dashboard card with *Copy as Markdown* for standups.
+- **Starts full, not empty**: `dejafix import-claude` scans your local Claude Code session logs for
+  errors that were fixed later in the same session (a failed command, then the same kind of command
+  succeeding) and imports error, cause, fix and commands, redacted, after a review step.
 - **Team mode**: give each teammate a named token (`DEJAFIX_TEAM_TOKENS`); every fix records who saved it,
   so the team sees "already solved by Sam last month" instead of re-debugging.
 - **Local ↔ cloud sync**: `dejafix --api <server> sync` pushes your local memory to a DejaFix server and
   pulls back what is there; every occurrence has a stable id, so syncing twice never double-counts.
-- **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
-  tool, API, CLI and a dashboard card with *Copy as Markdown* for standups.
-- **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
-  weekly activity, repeat offenders, project timeline, search with highlighted matches, dark mode, mobile.
-- **Starts full, not empty**: `dejafix import-claude` scans your local Claude Code session logs for
-  errors that were fixed later in the same session (a failed command, then the same kind of command
-  succeeding) and imports error, cause, fix and commands, redacted, after a review step.
+- **Discoverable**: listed and owner-verified on [Wellknown](https://wellknown.network/agents/dejafix);
+  serves an **MCP Server Card** (SEP-2127) and an ARD catalog; [`server.json`](server.json) ready for the
+  official MCP Registry.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
-  container (62 MB RAM). Publishes an **MCP Server Card** (SEP-2127) for registries.
+  container (62 MB RAM).
 - **109 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
-  client, every API route, deployment config, the hook.
+  client, every API route, timing, sync, team mode, importer, deployment config, the hook.
+
+### Experimental: semantic search (local only)
+
+Keyword search can miss an error described in other words ("my ssh key gets refused" vs
+`Permission denied (publickey)`). With `DEJAFIX_EMBEDDINGS=local` and `pip install -e ".[embeddings]"`,
+a small embedding model **running inside DejaFix** (fastembed `bge-small-en-v1.5`, or
+sentence-transformers) adds a "by meaning" ranking, fused with the keyword ranking by Reciprocal Rank
+Fusion. No API key, no data leaves the machine.
+
+- Tested with the real model on the demo data: on 5 plain-English questions the right fix ranked first
+  **5/5** vs **4/5** with keywords only (a small sample, not a benchmark).
+- **Off by default**, and it falls back to full-text search if the library is missing.
+- **Not enabled on the free hosted demo**: the model needs roughly 200-300 MB of memory and the free
+  instance has 512 MB and 0.1 CPU. It runs on a laptop or any larger server.
 
 ## Architecture
 
@@ -309,8 +330,12 @@ safety) · pytest · Docker · Render.
 
 ## Future work
 
-- Team mode, next steps: project-level permissions and per-user dashboards.
-- Official MCP Registry: listing file ready ([`server.json`](server.json), steps in [docs/mcp-registry.md](docs/mcp-registry.md)).
+- **Semantic search on the hosted version**: move from experimental (local only) to on-by-default once
+  hosted on an instance with enough memory; use it for repeat detection too, not only for search.
+- Team mode, next steps: accounts, project-level permissions and per-user dashboards.
+- Publish to the official MCP Registry (listing file ready: [`server.json`](server.json), steps in
+  [docs/mcp-registry.md](docs/mcp-registry.md)).
+- Editor integration (VS Code panel) showing the matching past fix next to the error.
 
 ## Author and tools
 

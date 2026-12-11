@@ -3,7 +3,7 @@
 ## 10 minutes before
 
 1. Open https://dejafix.onrender.com and wait for the dashboard (wakes the free instance, ~50 s).
-   Check: tiles show 18 fixes / 6 projects / 17 repeats / ≈ 4.3 h. If you see other numbers, someone
+   Check: tiles show 18 fixes / 6 projects / 17 repeats / ≈ 6.2 h (measured on 11 repeats). If you see other numbers, someone
    added entries; a restart re-seeds (Render dashboard → Manual Deploy → Restart).
 2. In a terminal: `curl https://dejafix.onrender.com/health` → `{"status":"ok",...}`.
 3. Claude Code: `claude mcp list` shows `dejafix` connected (local stdio or the remote URL).
@@ -17,7 +17,7 @@
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Show the dashboard top tiles | 18 fixes, 6 projects, **17 repeats caught, ≈ 4.3 h saved** (point at "assumes 15 min per repeat") |
+| 1 | Show the dashboard top tiles | 18 fixes, 6 projects, **17 repeats caught, ≈ 6.2 h saved** (point at "measured on 11 of 17 repeats") |
 | 2 | Point at **Repeat offenders** | `git@gitlab.com: Permission denied (publickey)` **4×** across shop-api → ml-notebook → chat-bot → portfolio-site |
 | 3 | In Claude (in `new-landing-page/`), paste: *"git push fails: `git@gitlab.com: Permission denied (publickey). fatal: Could not read from remote repository.`"* | Claude calls **`search_past_errors`** by itself and answers with the ssh-agent fix + commands, citing **shop-api** |
 | 4 | Say: *"that worked, thanks"* | Claude calls **`save_fix`** (project `new-landing-page`) and **`mark_fix_result`** |

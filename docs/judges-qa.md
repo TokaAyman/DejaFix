@@ -68,3 +68,13 @@ README section "Author and tools".
 Making "same error" robust. Realistic repeats are never byte-identical, and the first version (exact
 hash only) missed most of them; the fuzzy fallback had to merge true repeats without merging different
 errors that share boilerplate (e.g. two Python tracebacks).
+
+**Does it need an LLM or an API key?**
+No. Fingerprinting, dedupe, ranking (SQLite FTS5/BM25), redaction, timing and the digest are plain code.
+The AI assistant you already use does the reasoning; DejaFix is its memory. The only model involved is
+the optional local embedding model for semantic search, which runs inside DejaFix without any key.
+
+**What is experimental?**
+Semantic search (finding a fix by meaning, e.g. "my ssh key gets refused" → `Permission denied
+(publickey)`). It works and is tested with a real local model (5/5 vs 4/5 on a small sample), but it is
+off by default and not enabled on the free hosted demo, which has too little memory. It runs on a laptop.

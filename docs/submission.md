@@ -27,6 +27,12 @@ different project, path or port is recognised as a repeat and the old fix is reu
 redacted before anything is stored. The dashboard shows repeat offenders, project timelines, ranked
 search and a live feed of fixes as the AI saves them.
 
+Beyond the core: DejaFix measures real time saved (the AI's search starts a clock, the save stops it:
+"first fix 45 min, with DejaFix 3 min"), produces a weekly "what kept breaking" digest, can start full by
+importing fixed errors from your Claude Code history, supports small teams with named tokens ("fixed by
+Alice") and syncs a local memory with a server. It is listed and owner-verified on Wellknown. An
+experimental, local-only semantic search finds fixes described in different words without any API key.
+
 **Use case:** A developer starts a new project, `git push` fails with
 `Permission denied (publickey)`. Instead of 40 minutes of searching, the assistant finds the fix they
 used three months earlier in another project, applies it, and logs the repeat. Over time the dashboard
@@ -39,13 +45,16 @@ normalises and fingerprints errors (SHA-256 of normalised text plus a measured t
 near-duplicate fallback), dedupes into `fixes` + `occurrences` tables in SQLite, and ranks search
 with FTS5/BM25 boosted by recurrence and fix feedback. FastAPI serves the REST API, a Server-Sent
 Events live stream, an MCP Server Card (SEP-2127) and the React/Vite/TypeScript/Tailwind dashboard
-from one Docker container on Render. 109 pytest tests.
+from one Docker container on Render. Time-to-fix is measured from search to save; sync is idempotent
+via occurrence ids; team tokens attribute saves; an optional local embedding model (fastembed) is fused
+with BM25 by Reciprocal Rank Fusion (local only). 109 pytest tests.
 
 **Integrations:** Model Context Protocol (stdio + streamable HTTP), Claude Code, Claude Desktop,
-claude.ai custom connectors, Google Antigravity, Cursor, SQLite FTS5, FastAPI, React, Docker, Render.
+claude.ai custom connectors, Google Antigravity, Cursor, Wellknown (listed, verified owner), MCP Server
+Card (SEP-2127), SQLite FTS5, FastAPI, React, Docker, Render.
 
-**Tags:** MCP, AI agents, developer tools, memory, Claude, Claude Code, debugging, FastAPI, SQLite,
-React, developer productivity.
+**Tags:** MCP, AI agents, developer tools, memory, Claude, Claude Code, debugging, Wellknown, FastAPI,
+SQLite, React, developer productivity.
 
 ## 5-bullet pitch
 
@@ -57,19 +66,19 @@ React, developer productivity.
    different project, path or port is caught as a repeat and the proven fix is reused first.
 4. **Safe and open:** secrets are redacted before storage, local-first SQLite you own, works with any
    MCP client (Claude Code, Desktop, claude.ai, Antigravity, Cursor) over stdio or HTTP.
-5. **Visible value:** a live dashboard with repeats caught, time saved, repeat offenders and a timeline.
-   Deployed, tested (109 tests) and discoverable via an MCP Server Card.
+5. **Visible, measured value:** a live dashboard with repeats caught, **measured** time saved ("45 min →
+   3 min"), repeat offenders and a weekly digest. Deployed, tested (109 tests), verified on Wellknown.
 
 ## 3-minute demo video script
 
 | Time | Screen | Say |
 |---|---|---|
 | 0:00-0:20 | Terminal: the SSH error | "This is `Permission denied (publickey)`. I've fixed it in three projects, months apart, and re-debugged it from scratch every time. My AI assistant doesn't remember either." |
-| 0:20-0:40 | Dashboard top | "DejaFix gives your AI assistant a memory of every error you've already fixed. This is demo data, a fictional developer across five projects: 17 repeats caught, about 4 hours saved at a stated 15 minutes per repeat." |
+| 0:20-0:40 | Dashboard top | "DejaFix gives your AI assistant a memory of every error you've already fixed. This is demo data, a fictional developer across five projects: 17 repeats caught, about 6 hours saved, measured on 11 of those repeats and a stated 15 minutes for the rest." |
 | 0:40-0:55 | Repeat offenders → SSH 4× | "The same GitLab SSH error, four projects. That's the pattern DejaFix is built for." |
 | 0:55-1:35 | Claude Code in a new project | Paste the error. "I didn't ask it to: Claude calls `search_past_errors` first, finds my fix from shop-api, with the exact commands." Say "that worked". "Now it calls `save_fix` on its own." |
 | 1:35-1:55 | Dashboard, no refresh | "And the dashboard updates live: 'Déjà vu! Repeat caught', count goes to five, time saved goes up." |
-| 1:55-2:15 | Fix drawer | "Every fix keeps the root cause, the commands to copy, and every project where it happened." |
-| 2:15-2:30 | Search + redaction | "Search ranks exact repeats first. And secrets like tokens are redacted before anything is stored." |
+| 1:55-2:15 | Fix drawer | "Every fix keeps the root cause, the commands to copy, and every project where it happened. And it's measured: the first fix took 45 minutes, with DejaFix it takes 3." |
+| 2:15-2:30 | Digest card + search | "The weekly digest tells me what keeps breaking, ready to paste in a standup. Search ranks exact repeats first, and secrets like tokens are redacted before anything is stored." |
 | 2:30-2:50 | Architecture diagram (README) | "It's an MCP server, so it works in Claude Code, Claude Desktop, claude.ai, Antigravity and Cursor, locally over stdio or remotely over HTTP, with a SQLite database you own." |
 | 2:50-3:00 | Logo + URL | "DejaFix: never solve the same problem twice. Live at dejafix.onrender.com." |
