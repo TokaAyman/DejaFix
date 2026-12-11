@@ -23,7 +23,7 @@ from .store import NotFoundError, Store
 
 log = logging.getLogger("dejafix.mcp")
 
-REPO_URL = "https://github.com/your-username/dejafix"
+REPO_URL = "https://github.com/TokaAyman/DejaFix"
 
 INSTRUCTIONS = """\
 DejaFix is the user's long-term memory of errors they have already fixed, across all their projects.
