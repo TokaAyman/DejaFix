@@ -67,7 +67,8 @@ def test_wellknown_manifest_shape() -> None:
     assert m["kind"] == "mcp_server" and m["protocols"] == ["mcp"]
     assert m["endpoints"] == [{"url": "https://dejafix.onrender.com/mcp", "type": "mcp_streamable_http", "auth": "none"}]
     assert {s["name"] for s in m["skills"]} == {"search_past_errors", "save_fix", "list_projects",
-                                                 "get_project_timeline", "get_repeat_offenders", "mark_fix_result"}
+                                                 "get_project_timeline", "get_repeat_offenders", "mark_fix_result",
+                                                 "get_weekly_digest"}
 
 
 def test_public_url_env_overrides_request_host(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:

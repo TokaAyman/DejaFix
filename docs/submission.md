@@ -33,7 +33,7 @@ used three months earlier in another project, applies it, and logs the repeat. O
 shows which errors keep costing time, and the team can fix the root cause (e.g. onboarding docs).
 
 **Technical architecture:**
-Python MCP server (official MCP SDK 2.x, `MCPServer`) exposing 6 typed tools, a resource and a prompt,
+Python MCP server (official MCP SDK 2.x, `MCPServer`) exposing 7 typed tools (incl. a weekly digest), resources and a prompt,
 over stdio (local) and streamable HTTP (`/mcp`, remote). A shared Store module redacts secrets,
 normalises and fingerprints errors (SHA-256 of normalised text plus a measured token-overlap
 near-duplicate fallback), dedupes into `fixes` + `occurrences` tables in SQLite, and ranks search

@@ -85,7 +85,33 @@ export interface Stats {
   weekly: { week_start: string; new: number; repeats: number }[]
 }
 
-export const CATEGORIES = ['git', 'auth', 'network', 'build', 'dependency', 'config', 'runtime', 'other']
+export interface DigestItem {
+  fix_id: number
+  error_headline: string
+  category: string
+  fix: string
+  times_in_period: number
+  times_total: number
+  projects: string[]
+}
+
+export interface Digest {
+  days: number
+  period_start: string
+  period_end: string
+  errors_logged: number
+  new_fixes: number
+  repeats_caught: number
+  time_saved_minutes: number
+  minutes_per_repeat: number
+  active_projects: string[]
+  top_repeats: DigestItem[]
+  new_this_period: DigestItem[]
+  suggestions: string[]
+  markdown: string
+}
+
+export const CATEGORIES =['git', 'auth', 'network', 'build', 'dependency', 'config', 'runtime', 'other']
 
 async function get<T>(path: string, params?: Record<string, string | number | undefined | null>): Promise<T> {
   const qs = new URLSearchParams()
@@ -103,6 +129,7 @@ export const api = {
   projects: () => get<ProjectSummary[]>('/api/projects'),
   timeline: (project?: string) => get<TimelineEvent[]>('/api/timeline', { project, limit: 400 }),
   offenders: () => get<RepeatOffender[]>('/api/repeat-offenders', { limit: 8 }),
+  digest: (days: number) => get<Digest>('/api/digest', { days }),
   search: (q: string, project?: string, category?: string) =>
     get<SearchHit[]>('/api/search', { q, project, category, limit: 20 }),
   fix: (id: number) => get<FixDetail>(`/api/fixes/${id}`),

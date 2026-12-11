@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type TimelineEvent } from './api'
 import { CategoryChart, OffendersChart, WeeklyChart } from './charts'
+import { DigestCard } from './digest'
 import { useAsync, useLiveEvents, useTheme } from './hooks'
 import { Explorer, FixDrawer, LiveDot, LiveFeed, StatTiles } from './panels'
 import { Card, CopyButton, Empty, ErrorState, Logo, Skeleton, headline } from './ui'
@@ -143,6 +144,7 @@ export default function App() {
                 : offenders.data.length ? <OffendersChart items={offenders.data} onSelect={setSelected} />
                 : <Empty title="No repeats yet" hint="When an error comes back, it shows up here." />}
             </Card>
+            <DigestCard refreshKey={refreshKey} onSelect={setSelected} />
             <Card title="By category" subtitle="Click to filter">
               {stats.data ? (stats.data.top_categories.length
                 ? <CategoryChart items={stats.data.top_categories} selected={category} onSelect={setCategory} />

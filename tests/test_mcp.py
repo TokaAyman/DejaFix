@@ -39,7 +39,7 @@ def test_lists_all_tools_with_descriptions(store: Store) -> None:
     tools, instructions = run(go)
     names = {t.name for t in tools.tools}
     assert names == {"save_fix", "search_past_errors", "list_projects", "get_project_timeline",
-                     "get_repeat_offenders", "mark_fix_result"}
+                     "get_repeat_offenders", "mark_fix_result", "get_weekly_digest"}
     for t in tools.tools:
         assert t.description and len(t.description) > 30
         assert "ctx" not in json.dumps(t.input_schema)  # Context is injected, not a parameter

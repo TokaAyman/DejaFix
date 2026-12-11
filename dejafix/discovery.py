@@ -101,6 +101,7 @@ def wellknown_manifest(base_url: str) -> dict[str, Any]:
                 {"name": "get_project_timeline", "description": "Chronological fixes and repeats for a project."},
                 {"name": "get_repeat_offenders", "description": "Errors that keep coming back."},
                 {"name": "mark_fix_result", "description": "Feedback so failed fixes rank lower."},
+                {"name": "get_weekly_digest", "description": "What broke recently, what kept coming back, suggestions."},
             ],
         }
     }

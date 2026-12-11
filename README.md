@@ -62,6 +62,8 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   AWS `AKIA…`, Slack, Google, Stripe, npm, JWTs, private-key blocks, `Authorization` headers,
   `password=` / `api_key:` values, credentials inside URLs (`https://oauth2:TOKEN@gitlab.com`), long
   high-entropy strings. Unit-tested, including "normal error text is left alone".
+- **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
+  tool, API, CLI and a dashboard card with *Copy as Markdown* for standups.
 - **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
   weekly activity, repeat offenders, project timeline, search with highlighted matches, dark mode, mobile.
 - **Starts full, not empty**: `dejafix import-claude` scans your local Claude Code session logs for
@@ -221,6 +223,7 @@ into `~/.claude/settings.json` and fix the path to
 | `get_project_timeline(project)` | Chronological fixes and repeats for one project |
 | `get_repeat_offenders(limit=10)` | Errors that keep coming back, with the projects they hit |
 | `mark_fix_result(id, worked)` | Feedback; failed fixes rank lower |
+| `get_weekly_digest(days=7)` | What broke in the period, what kept coming back, suggestions; Markdown + structured |
 
 Also: resource `dejafix://recent` (last 10 fixes), resource template `dejafix://fix/{id}`, prompt
 `debug_with_memory`.
@@ -234,6 +237,7 @@ dejafix import fixes.json                     # bulk import ([{project, error, c
 dejafix import-claude                         # find fixed errors in ~/.claude/projects → review file
 dejafix import-claude --since 2026-08-01 --apply   # import them directly
 dejafix export > backup.json                  # everything, importable
+dejafix digest --days 7                       # what broke this week, as Markdown
 dejafix seed --reset                          # fictional demo data
 dejafix serve --port 8000                     # dashboard + API + /mcp
 dejafix --api https://dejafix.onrender.com stats   # any command against a remote server
@@ -243,7 +247,7 @@ dejafix --api https://dejafix.onrender.com stats   # any command against a remot
 
 Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category`, `date_from`,
 `date_to`), `GET /api/fixes/{id}`, `GET /api/search`, `GET /api/projects`, `GET /api/timeline`,
-`GET /api/repeat-offenders`, `GET /api/stats`, `GET /api/stream` (SSE), `GET /api/events` (polling),
+`GET /api/repeat-offenders`, `GET /api/stats`, `GET /api/digest`, `GET /api/stream` (SSE), `GET /api/events` (polling),
 `POST /api/fixes`, `GET /health`, `GET /mcp/server-card`, `GET /.well-known/ai-catalog.json`,
 `GET /.well-known/ard.json` (discovery catalog read by [Wellknown](https://wellknown.network/)).
 
@@ -290,7 +294,7 @@ safety) · pytest · Docker · Render.
 - Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
 - Team mode: shared server with per-user tokens, project permissions and "who fixed this".
 - Measure real time saved (time from match to confirmed fix vs. the original fix).
-- Sync between a local memory and a cloud memory; weekly digest of repeat offenders.
+- Sync between a local memory and a cloud memory.
 - Publish to the official MCP Registry.
 
 ## Author and tools

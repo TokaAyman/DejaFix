@@ -19,7 +19,7 @@ owner** (Dec 11, 2026), via GitHub sign-in as the repository owner; no proof fil
 | `https://dejafix.onrender.com/.well-known/ai-catalog.json` | Same catalog (MCP AI Catalog path) |
 | `https://dejafix.onrender.com/mcp/server-card` | MCP Server Card (SEP-2127) with `remotes`, repository, version |
 | `https://dejafix.onrender.com/.well-known/wellknown-verify.txt` | Claim proof, only when `DEJAFIX_WELLKNOWN_VERIFY` is set |
-| [`integrations/wellknown/submit.json`](../integrations/wellknown/submit.json) | Ready-made submit manifest (kind `mcp_server`, endpoint, 6 tools as skills, tags, free) |
+| [`integrations/wellknown/submit.json`](../integrations/wellknown/submit.json) | Ready-made submit manifest (kind `mcp_server`, endpoint, 7 tools as skills, tags, free) |
 
 ## Step 1: check the live server (1 minute)
 

@@ -50,6 +50,10 @@
       {
         "name": "mark_fix_result",
         "description": "Feedback so failed fixes rank lower."
+      },
+      {
+        "name": "get_weekly_digest",
+        "description": "What broke recently, what kept coming back, suggestions."
       }
     ]
   }

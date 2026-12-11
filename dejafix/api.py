@@ -22,8 +22,10 @@ from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__, config, discovery
+from .digest import build_digest
 from .mcp_server import build_server
 from .models import (
+    Digest,
     Fix,
     FixDetail,
     ProjectSummary,
@@ -234,6 +236,11 @@ def create_app(store: Store | None = None) -> FastAPI:
     @app.get("/api/stats", response_model=Stats)
     def stats() -> Stats:
         return store.stats()
+
+    @app.get("/api/digest", response_model=Digest)
+    def digest(days: int = Query(7, ge=1, le=90)) -> Digest:
+        """What broke in the last N days, what kept coming back, suggestions; includes Markdown."""
+        return build_digest(store, days)
 
     @app.get("/api/events", response_model=list[TimelineEvent])
     def events(after: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=200)) -> list[TimelineEvent]:

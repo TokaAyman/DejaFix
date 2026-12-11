@@ -195,6 +195,16 @@ def cmd_stats(args: argparse.Namespace) -> None:
           f"time saved: ~{s['time_saved_minutes']} min ({s['minutes_per_repeat']} min/repeat assumed)")
 
 
+def cmd_digest(args: argparse.Namespace) -> None:
+    if args.api:
+        d = _http(args.api, "GET", f"/api/digest?days={args.days}")
+    else:
+        from .digest import build_digest
+        from .store import Store
+        d = build_digest(Store(), args.days).model_dump()
+    print(json.dumps(d, indent=2) if args.json else d["markdown"])
+
+
 def cmd_serve(args: argparse.Namespace) -> None:
     import uvicorn
     uvicorn.run("dejafix.api:app", host=args.host, port=args.port, reload=args.reload)
@@ -240,6 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
     sd.set_defaults(func=cmd_seed)
 
     sub.add_parser("stats", help="Show totals").set_defaults(func=cmd_stats)
+
+    dg = sub.add_parser("digest", help="What broke recently and what kept coming back (Markdown)")
+    dg.add_argument("-d", "--days", type=int, default=7)
+    dg.add_argument("--json", action="store_true")
+    dg.set_defaults(func=cmd_digest)
 
     sv = sub.add_parser("serve", help="Run API + dashboard + MCP-over-HTTP")
     sv.add_argument("--host", default="127.0.0.1")

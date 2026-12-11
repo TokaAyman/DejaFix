@@ -18,7 +18,8 @@ from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
 from . import __version__
-from .models import Fix, ProjectSummary, RepeatOffender, SaveResult, SearchResult, TimelineEvent
+from .digest import build_digest
+from .models import Digest, Fix, ProjectSummary, RepeatOffender, SaveResult, SearchResult, TimelineEvent
 from .store import NotFoundError, Store
 
 log = logging.getLogger("dejafix.mcp")
@@ -183,6 +184,21 @@ def build_server(store: Store | None = None) -> MCPServer:
             return st().mark_fix_result(id, worked)
         except NotFoundError as e:
             raise ToolError(str(e)) from e
+
+    @mcp.tool(
+        title="Weekly digest",
+        description="Summary of the last N days: errors logged, new fixes, repeats caught, the errors that "
+                    "kept coming back, and suggestions (e.g. fix a root cause that keeps recurring). "
+                    "Use when the user asks what broke recently or wants a standup/retro summary.",
+        annotations=ReadOnly,
+    )
+    def get_weekly_digest(
+        days: Annotated[int, Field(ge=1, le=90, description="Period length in days.")] = 7,
+    ) -> Annotated[CallToolResult, Digest]:
+        log.info("tool get_weekly_digest days=%s", days)
+        d = build_digest(st(), days)
+        return CallToolResult(content=[TextContent(type="text", text=d.markdown)],
+                              structured_content=d.model_dump())
 
     @mcp.resource("dejafix://recent", name="recent_fixes", title="Recent fixes",
                   description="The 10 most recently seen fixes.", mime_type="application/json")

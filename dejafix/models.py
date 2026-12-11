@@ -96,6 +96,32 @@ class RepeatOffender(BaseModel):
     last_seen: str
 
 
+class DigestItem(BaseModel):
+    fix_id: int
+    error_headline: str
+    category: str
+    fix: str
+    times_in_period: int
+    times_total: int
+    projects: list[str]
+
+
+class Digest(BaseModel):
+    days: int
+    period_start: str
+    period_end: str
+    errors_logged: int
+    new_fixes: int
+    repeats_caught: int
+    time_saved_minutes: int
+    minutes_per_repeat: int
+    active_projects: list[str]
+    top_repeats: list[DigestItem]
+    new_this_period: list[DigestItem]
+    suggestions: list[str]
+    markdown: str = Field(description="The digest rendered as Markdown (for chat, standups, READMEs).")
+
+
 class CategoryCount(BaseModel):
     category: str
     count: int
