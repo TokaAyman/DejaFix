@@ -158,8 +158,22 @@ def create_app(store: Store | None = None) -> FastAPI:
 
     @app.get("/.well-known/ai-catalog.json", tags=["discovery"])
     def ai_catalog(request: Request) -> Response:
-        """Domain-level discovery: points to the Server Card."""
+        """Domain-level discovery (MCP AI Catalog): points to the Server Card."""
         return _discovery(request, discovery.ai_catalog(_base_url(request)), "application/ai-catalog+json")
+
+    @app.get("/.well-known/ard.json", tags=["discovery"])
+    def ard_catalog(request: Request) -> Response:
+        """Agentic Resource Discovery catalog (read by the Wellknown index); same entries."""
+        return _discovery(request, discovery.ai_catalog(_base_url(request)), "application/json")
+
+    @app.get("/.well-known/wellknown-verify.txt", tags=["discovery"], include_in_schema=False)
+    def wellknown_verify() -> Response:
+        """Ownership proof for wellknown.network claims. Set DEJAFIX_WELLKNOWN_VERIFY to the token."""
+        token = config.wellknown_verify()
+        if not token:
+            raise HTTPException(404)
+        line = token if token.startswith("wellknown-verify=") else f"wellknown-verify={token}"
+        return Response(line + "\n", media_type="text/plain")
 
     @app.get("/api/fixes", response_model=list[Fix])
     def list_fixes(

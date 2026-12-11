@@ -61,14 +61,48 @@ def server_card(base_url: str) -> dict[str, Any]:
 
 
 def ai_catalog(base_url: str) -> dict[str, Any]:
+    """Domain catalog, served at /.well-known/ard.json and /.well-known/ai-catalog.json.
+
+    ARD (Agentic Resource Discovery, read by the Wellknown index) needs identifier,
+    displayName, type and url per entry; the MCP AI Catalog needs identifier, type, url.
+    One document satisfies both.
+    """
     host = urlparse(base_url).hostname or "localhost"
     return {
         "specVersion": "1.0",
         "entries": [{
-            "identifier": f"urn:air:{host}:mcp:dejafix",
+            "identifier": f"urn:air:{host}:server:dejafix",
+            "displayName": "DejaFix",
+            "description": DESCRIPTION,
             "type": "application/mcp-server-card+json",
             "url": f"{base_url}/mcp/server-card",
         }],
+    }
+
+
+def wellknown_manifest(base_url: str) -> dict[str, Any]:
+    """Manifest for `POST https://wellknown.network/api/v1/submit` (see docs/wellknown.md)."""
+    return {
+        "manifest": {
+            "name": "DejaFix",
+            "kind": "mcp_server",
+            "summary": DESCRIPTION,
+            "repository": REPO_URL,
+            "homepage": base_url,
+            "protocols": ["mcp"],
+            "endpoints": [{"url": f"{base_url}/mcp", "type": "mcp_streamable_http",
+                           "auth": "api_key" if config.api_token() else "none"}],
+            "tags": ["developer-tools", "debugging", "memory", "errors", "claude-code", "mcp"],
+            "pricing": {"model": "free"},
+            "skills": [
+                {"name": "search_past_errors", "description": "Ranked past fixes for an error (exact repeats first)."},
+                {"name": "save_fix", "description": "Save a confirmed fix; repeats are detected and counted."},
+                {"name": "list_projects", "description": "Projects with fix counts."},
+                {"name": "get_project_timeline", "description": "Chronological fixes and repeats for a project."},
+                {"name": "get_repeat_offenders", "description": "Errors that keep coming back."},
+                {"name": "mark_fix_result", "description": "Feedback so failed fixes rank lower."},
+            ],
+        }
     }
 
 

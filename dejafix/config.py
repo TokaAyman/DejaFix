@@ -55,6 +55,11 @@ def api_token() -> str | None:
     return os.environ.get("DEJAFIX_API_TOKEN") or None
 
 
+def wellknown_verify() -> str | None:
+    """Public claim token for wellknown.network (served at /.well-known/wellknown-verify.txt)."""
+    return (os.environ.get("DEJAFIX_WELLKNOWN_VERIFY") or "").strip() or None
+
+
 def max_fixes() -> int:
     """Safety cap for public demos (0 = unlimited)."""
     try:

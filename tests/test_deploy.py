@@ -45,7 +45,29 @@ def test_server_card_etag_and_ai_catalog(store: Store) -> None:
     entry = cat.json()["entries"][0]
     assert entry["type"] == "application/mcp-server-card+json"
     assert entry["url"] == "https://dejafix.example.com/mcp/server-card"
-    assert entry["identifier"] == "urn:air:dejafix.example.com:mcp:dejafix"
+    assert entry["identifier"] == "urn:air:dejafix.example.com:server:dejafix"
+    assert entry["displayName"] == "DejaFix"
+
+
+def test_ard_catalog_and_wellknown_verify(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
+    with TestClient(create_app(store), base_url="https://dejafix.example.com") as c:
+        ard = c.get("/.well-known/ard.json")
+        assert ard.status_code == 200 and ard.headers["access-control-allow-origin"] == "*"
+        e = ard.json()["entries"][0]
+        assert {"identifier", "displayName", "type", "url"} <= set(e)  # ARD required fields
+        assert c.get("/.well-known/wellknown-verify.txt").status_code == 404  # off unless configured
+    monkeypatch.setenv("DEJAFIX_WELLKNOWN_VERIFY", "abc123")
+    with TestClient(create_app(store)) as c:
+        assert c.get("/.well-known/wellknown-verify.txt").text == "wellknown-verify=abc123\n"
+
+
+def test_wellknown_manifest_shape() -> None:
+    from dejafix.discovery import wellknown_manifest
+    m = wellknown_manifest("https://dejafix.onrender.com")["manifest"]
+    assert m["kind"] == "mcp_server" and m["protocols"] == ["mcp"]
+    assert m["endpoints"] == [{"url": "https://dejafix.onrender.com/mcp", "type": "mcp_streamable_http", "auth": "none"}]
+    assert {s["name"] for s in m["skills"]} == {"search_past_errors", "save_fix", "list_projects",
+                                                 "get_project_timeline", "get_repeat_offenders", "mark_fix_result"}
 
 
 def test_public_url_env_overrides_request_host(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:

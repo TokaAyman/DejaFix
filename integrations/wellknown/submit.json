@@ -1,0 +1,56 @@
+{
+  "manifest": {
+    "name": "DejaFix",
+    "kind": "mcp_server",
+    "summary": "Memory of every error you have fixed: search past fixes before debugging, save new ones after.",
+    "repository": "https://github.com/TokaAyman/DejaFix",
+    "homepage": "https://dejafix.onrender.com",
+    "protocols": [
+      "mcp"
+    ],
+    "endpoints": [
+      {
+        "url": "https://dejafix.onrender.com/mcp",
+        "type": "mcp_streamable_http",
+        "auth": "none"
+      }
+    ],
+    "tags": [
+      "developer-tools",
+      "debugging",
+      "memory",
+      "errors",
+      "claude-code",
+      "mcp"
+    ],
+    "pricing": {
+      "model": "free"
+    },
+    "skills": [
+      {
+        "name": "search_past_errors",
+        "description": "Ranked past fixes for an error (exact repeats first)."
+      },
+      {
+        "name": "save_fix",
+        "description": "Save a confirmed fix; repeats are detected and counted."
+      },
+      {
+        "name": "list_projects",
+        "description": "Projects with fix counts."
+      },
+      {
+        "name": "get_project_timeline",
+        "description": "Chronological fixes and repeats for a project."
+      },
+      {
+        "name": "get_repeat_offenders",
+        "description": "Errors that keep coming back."
+      },
+      {
+        "name": "mark_fix_result",
+        "description": "Feedback so failed fixes rank lower."
+      }
+    ]
+  }
+}

@@ -8,6 +8,7 @@
   <a href="https://dejafix.onrender.com"><b>Live demo</b></a> ·
   <a href="https://dejafix.onrender.com/mcp/server-card">MCP server card</a> ·
   <a href="#connect-your-ai">Connect your AI</a> ·
+  <a href="docs/wellknown.md">Wellknown</a> ·
   <a href="docs/judges-qa.md">Q&amp;A</a>
 </p>
 
@@ -232,7 +233,8 @@ dejafix --api https://dejafix.onrender.com stats   # any command against a remot
 Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category`, `date_from`,
 `date_to`), `GET /api/fixes/{id}`, `GET /api/search`, `GET /api/projects`, `GET /api/timeline`,
 `GET /api/repeat-offenders`, `GET /api/stats`, `GET /api/stream` (SSE), `GET /api/events` (polling),
-`POST /api/fixes`, `GET /health`, `GET /mcp/server-card`, `GET /.well-known/ai-catalog.json`.
+`POST /api/fixes`, `GET /health`, `GET /mcp/server-card`, `GET /.well-known/ai-catalog.json`,
+`GET /.well-known/ard.json` (discovery catalog read by [Wellknown](https://wellknown.network/)).
 
 ## Configuration
 
@@ -244,6 +246,7 @@ Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category
 | `DEJAFIX_ALLOWED_HOSTS` | unset | Extra public hostnames for `/mcp` (Render/Railway hosts are detected automatically) |
 | `DEJAFIX_SEED_ON_START` | `0` (`1` in Docker) | Seed fictional demo data when the DB is empty |
 | `DEJAFIX_MAX_FIXES` | `0` (`500` in Docker) | Safety cap for public demos |
+| `DEJAFIX_WELLKNOWN_VERIFY` | unset | Claim token served at `/.well-known/wellknown-verify.txt` ([Wellknown](docs/wellknown.md)) |
 
 Deployment guide (free hosting, findings, steps): [`docs/deploy.md`](docs/deploy.md).
 
