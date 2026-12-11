@@ -279,6 +279,11 @@ def create_app(store: Store | None = None) -> FastAPI:
         candidate = (STATIC_DIR / path).resolve()
         if path and candidate.is_file() and STATIC_DIR.resolve() in candidate.parents:
             return FileResponse(candidate)
+        # Crawlers probe /.well-known/* and files like /agent-card.json: answer 404, never the
+        # SPA's HTML with 200, or they would mistake the dashboard for a discovery document.
+        last = path.rsplit("/", 1)[-1]
+        if path.startswith(".well-known") or "." in last:
+            raise HTTPException(404)
         index = STATIC_DIR / "index.html"
         if index.is_file():
             return FileResponse(index)

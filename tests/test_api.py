@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -119,3 +120,16 @@ def test_mcp_allows_configured_public_host(store: Store, monkeypatch: pytest.Mon
 def test_spa_fallback_without_build(client: TestClient) -> None:
     r = client.get("/api/nope")
     assert r.status_code == 404
+
+
+def test_unknown_discovery_paths_are_404_not_html(client: TestClient, tmp_path: object,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    import dejafix.api as api_mod
+    static = Path(str(tmp_path)) / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<html>dashboard</html>")
+    monkeypatch.setattr(api_mod, "STATIC_DIR", static)
+    assert client.get("/.well-known/agent-card.json").status_code == 404
+    assert client.get("/.well-known/anything").status_code == 404
+    assert client.get("/robots.txt").status_code == 404
+    assert "dashboard" in client.get("/some/client/route").text  # SPA routes still work
