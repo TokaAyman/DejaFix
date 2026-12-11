@@ -39,7 +39,7 @@ normalises and fingerprints errors (SHA-256 of normalised text plus a measured t
 near-duplicate fallback), dedupes into `fixes` + `occurrences` tables in SQLite, and ranks search
 with FTS5/BM25 boosted by recurrence and fix feedback. FastAPI serves the REST API, a Server-Sent
 Events live stream, an MCP Server Card (SEP-2127) and the React/Vite/TypeScript/Tailwind dashboard
-from one Docker container on Render. 77 pytest tests.
+from one Docker container on Render. 109 pytest tests.
 
 **Integrations:** Model Context Protocol (stdio + streamable HTTP), Claude Code, Claude Desktop,
 claude.ai custom connectors, Google Antigravity, Cursor, SQLite FTS5, FastAPI, React, Docker, Render.
@@ -58,7 +58,7 @@ React, developer productivity.
 4. **Safe and open:** secrets are redacted before storage, local-first SQLite you own, works with any
    MCP client (Claude Code, Desktop, claude.ai, Antigravity, Cursor) over stdio or HTTP.
 5. **Visible value:** a live dashboard with repeats caught, time saved, repeat offenders and a timeline.
-   Deployed, tested (77 tests) and discoverable via an MCP Server Card.
+   Deployed, tested (109 tests) and discoverable via an MCP Server Card.
 
 ## 3-minute demo video script
 

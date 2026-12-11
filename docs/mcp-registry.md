@@ -37,4 +37,4 @@ sync), push, then run `mcp-publisher publish` again.
 - **Name / namespace error:** the name must start with `io.github.<your GitHub login>/`. If the registry
   insists on lowercase, change `name` to `io.github.tokaayman/dejafix` in `server.json` and in
   `dejafix/discovery.py` (`SERVER_NAME`), then re-run.
-- **Description too long:** must be ≤ 100 characters (it is 96).
+- **Description too long:** must be ≤ 100 characters (it is 94).

@@ -30,7 +30,14 @@
   scripts/demo_flow.md, screenshots from the live site, docs/cover.png. 74 tests passing.
   claude.ai custom connector to the live /mcp verified by the author.
 
+- **M6** (future work, Dec 11-12): `dejafix import-claude` (backfill from Claude Code logs, review step),
+  weekly digest (MCP tool, API, CLI, dashboard card), measured time saved (search starts the clock,
+  save_fix stops it; schema migration), `dejafix sync` (idempotent via occurrence uids), team mode
+  (`DEJAFIX_TEAM_TOKENS`, attribution), optional semantic search (local embeddings + RRF, verified with
+  fastembed bge-small: 5/5 vs 4/5 on a 5-question sample), MCP Registry `server.json`. 109 tests.
+
 ## Next
+- User: publish to the MCP Registry (docs/mcp-registry.md).
 - User: record the 3-minute video (docs/submission.md), submit on lablab before Sat 4 PM Cairo.
 - Wellknown: DONE. https://wellknown.network/agents/dejafix, live, verified owner (Dec 11).
 - M6 (optional): Claude Code session-log importer, local embeddings, weekly digest.

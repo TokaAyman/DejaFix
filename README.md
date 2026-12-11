@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://wellknown.network/agents/dejafix"><img src="https://wellknown.network/agents/dejafix/badge.svg" alt="Wellknown: live"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/tests-77%20passing-brightgreen" alt="77 tests passing">
+  <img src="https://img.shields.io/badge/tests-109%20passing-brightgreen" alt="109 tests passing">
 </p>
 
 <p align="center">
@@ -83,7 +83,7 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   succeeding) and imports error, cause, fix and commands, redacted, after a review step.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
   container (62 MB RAM). Publishes an **MCP Server Card** (SEP-2127) for registries.
-- **77 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
+- **109 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
   client, every API route, deployment config, the hook.
 
 ## Architecture
