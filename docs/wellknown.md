@@ -7,7 +7,8 @@ endpoint (`initialize` + read-only `tools/list`), and lets owners **claim** a re
 
 Facts below come from wellknown.network/docs (claim, submit, ard, status, records, api), read on
 Dec 11, 2026. A search for "dejafix" on that date found no existing record, so we submitted it:
-**https://wellknown.network/agents/dejafix** (id `ag_kpsxqn7wv9v7`, first probe: live).
+**https://wellknown.network/agents/dejafix** (id `ag_kpsxqn7wv9v7`, first probe: live). **Claimed: verified
+owner** (Dec 11, 2026), via GitHub sign-in as the repository owner; no proof file was needed.
 
 ## What DejaFix already serves for Wellknown
 

@@ -32,8 +32,7 @@
 
 ## Next
 - User: record the 3-minute video (docs/submission.md), submit on lablab before Sat 4 PM Cairo.
-- Wellknown (https://wellknown.network): user submits `integrations/wellknown/submit.json`, then claims
-  via repo file `.wellknown-verify` (steps in docs/wellknown.md).
+- Wellknown: DONE. https://wellknown.network/agents/dejafix, live, verified owner (Dec 11).
 - M6 (optional): Claude Code session-log importer, local embeddings, weekly digest.
 
 ## Hackathon constraints (Agent Stack 48, track: Tools & Toolkits for AI Agents)
