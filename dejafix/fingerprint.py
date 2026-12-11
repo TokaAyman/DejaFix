@@ -89,3 +89,18 @@ def is_same_error(a: str, b: str) -> bool:
     overlap = inter / min(len(ta), len(tb))
     jaccard = inter / len(ta | tb)
     return (overlap >= NEAR_OVERLAP and jaccard >= NEAR_JACCARD) or jaccard >= STRONG_JACCARD
+
+
+QUERY_MIN_TOKENS = 5
+
+
+def query_matches_error(query: str, error: str) -> bool:
+    """Search-only check: a pasted excerpt (e.g. just the first line) of a stored error.
+
+    Looser than is_same_error (no Jaccard guard, since excerpts are shorter by design),
+    so it is never used for dedupe, only to label search hits as the same error.
+    """
+    tq, te = error_tokens(query), error_tokens(error)
+    if len(tq) < QUERY_MIN_TOKENS:
+        return False
+    return len(tq & te) / len(tq) >= NEAR_OVERLAP or is_same_error(query, error)

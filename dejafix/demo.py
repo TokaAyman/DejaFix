@@ -168,8 +168,9 @@ def seed(store: Store, reset: bool = False, now: datetime | None = None) -> int:
     now = now or datetime.now(timezone.utc)
     ordered = sorted(ENTRIES, key=lambda e: -e.days_ago)  # oldest first so repeats count up
     ids: dict[int, bool | None] = {}
-    for e in ordered:
-        when = (now - timedelta(days=e.days_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for i, e in enumerate(ordered):
+        jitter = timedelta(minutes=(i * 53) % 150)  # varied times of day, always in the past
+        when = (now - timedelta(days=e.days_ago) - jitter).strftime("%Y-%m-%dT%H:%M:%SZ")
         r = store.save_fix(project=e.project, error_message=e.error, cause=e.cause, fix=e.fix,
                            commands=e.commands, tags=e.tags, tool_context=e.client, seen_at=when)
         if e.worked is not None:

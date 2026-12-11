@@ -39,6 +39,14 @@ def test_near_duplicate_boundaries() -> None:
     assert not is_same_error(nr1, nr2)  # same shape, different root cause
 
 
+def test_search_first_line_excerpt_is_same_error(store: Store) -> None:
+    seed(store)
+    hits = store.search("git@gitlab.com: Permission denied (publickey)")
+    assert hits[0].match == "near" and "(publickey)" in hits[0].fix.error_message
+    # short generic queries stay "related", never claimed as the same error
+    assert all(h.match == "text" for h in store.search("permission denied"))
+
+
 def test_search_reports_near_match(store: Store) -> None:
     seed(store)
     hits = store.search("Bind for 0.0.0.0:9999 failed: port is already allocated on endpoint my-new-thing "

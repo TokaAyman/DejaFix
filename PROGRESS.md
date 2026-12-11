@@ -11,8 +11,14 @@
   (`dejafix add|search|import|export|seed|stats|serve`). Fuzzy near-duplicate detection added
   after the realistic demo data showed exact hashing alone misses repeats. 61 tests passing.
 
+- **M3** Dashboard (`dashboard/`, React 19 + Vite 8 + TS + Tailwind 4) built into `dejafix/static`:
+  stat tiles, weekly activity chart, live feed (SSE + polling fallback + toast), explorer
+  (search with highlights / project timeline), repeat offenders, categories, fix drawer
+  (copy buttons, occurrences, worked/failed feedback), connect card, dark mode, mobile layout.
+  Verified in headless Edge (desktop light/dark, 390px mobile, search -> drawer -> live save).
+
 ## Next
-- M3: Dashboard (React + Vite + TS + Tailwind) built into `dejafix/static`.
+- M4: research free hosting + Wellknown, Dockerfile, deploy, optional access token.
 
 ## Hackathon constraints (Agent Stack 48, track: Tools & Toolkits for AI Agents)
 - **Internal deadline: Sat Dec 13, 4 PM Cairo** (site says 5 PM / 6 PM in different places).

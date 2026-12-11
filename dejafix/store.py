@@ -13,7 +13,7 @@ from typing import Iterable
 from . import config
 from .categorize import CATEGORIES, categorize
 from .db import connect, init_db
-from .fingerprint import fingerprint, is_same_error
+from .fingerprint import fingerprint, is_same_error, query_matches_error
 from .models import (
     CategoryCount,
     Fix,
@@ -209,8 +209,12 @@ class Store:
         return " OR ".join(f'"{t}"' for t in tokens) or None
 
     def _near_candidates(self, conn: sqlite3.Connection, err: str, where_extra: str = "",
-                         params: list[object] | None = None) -> list[sqlite3.Row]:
-        """Fixes whose error text is a near-duplicate of `err` (see fingerprint.is_same_error)."""
+                         params: list[object] | None = None, for_search: bool = False) -> list[sqlite3.Row]:
+        """Fixes whose error text is a near-duplicate of `err` (see fingerprint.is_same_error).
+
+        for_search=True also accepts `err` being an excerpt of the stored error.
+        """
+        same = query_matches_error if for_search else is_same_error
         q = self._fts_query(err)
         if not q:
             return []
@@ -219,7 +223,7 @@ class Store:
                 WHERE fixes_fts MATCH ?{where_extra} ORDER BY bm25(fixes_fts, 10.0, 0, 0, 0, 0) LIMIT 10""",
             [f"error_message : ({q})", *(params or [])],
         ).fetchall()
-        return [r for r in rows if is_same_error(err, r["error_message"])]
+        return [r for r in rows if same(err, r["error_message"])]
 
     def _find_near(self, conn: sqlite3.Connection, err: str) -> sqlite3.Row | None:
         found = self._near_candidates(conn, err)
@@ -266,7 +270,7 @@ class Store:
             ).fetchone()
             if exact:
                 hits[exact["id"]] = SearchHit(fix=_row_to_fix(exact), score=1000.0, match="exact")
-            for near in self._near_candidates(conn, clean_query, where_extra, params):
+            for near in self._near_candidates(conn, clean_query, where_extra, params, for_search=True):
                 if near["id"] not in hits:
                     hits[near["id"]] = SearchHit(fix=_row_to_fix(near), score=900.0, match="near")
 
