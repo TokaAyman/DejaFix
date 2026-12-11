@@ -17,14 +17,13 @@
   (copy buttons, occurrences, worked/failed feedback), connect card, dark mode, mobile layout.
   Verified in headless Edge (desktop light/dark, 390px mobile, search -> drawer -> live save).
 
-- **M4 (code done, deploy pending)** Dockerfile (multi-stage, 62 MB RAM at runtime), render.yaml
+- **M4** **Live: https://dejafix.onrender.com** (Render free; card added for verification only). Verified remotely: dashboard, /health, server card, MCP tools over HTTPS, SSE through the proxy. Dockerfile (multi-stage, 62 MB RAM at runtime), render.yaml
   (Render free, Docker), seed-on-start for the ephemeral disk, optional `DEJAFIX_API_TOKEN`
   (writes + /mcp), `DEJAFIX_MAX_FIXES` demo cap, Render hostname auto-allowed, MCP Server Card
   (SEP-2127) at `/mcp/server-card` + `/.well-known/ai-catalog.json`. docs/deploy.md, docs/wellknown.md.
   Container verified locally. 68 tests passing.
 
 ## Next
-- User: deploy on Render (docs/deploy.md), send the public URL.
 - Wellknown: official site not found; need the real URL from the organisers.
 - M5: README, architecture diagram, judges Q&A, demo script, screenshots.
 
