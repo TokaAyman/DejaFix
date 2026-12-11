@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://wellknown.network/agents/dejafix"><img src="https://wellknown.network/agents/dejafix/badge.svg" alt="Wellknown: live"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/tests-109%20passing-brightgreen" alt="109 tests passing">
+  <img src="https://img.shields.io/badge/tests-111%20passing-brightgreen" alt="111 tests passing">
 </p>
 
 <p align="center">
@@ -37,7 +37,9 @@ DejaFix is an **MCP server + dashboard** sharing one SQLite database. Your AI as
 
 1. **Before debugging**, the assistant calls `search_past_errors`. A match? It reuses your old fix
    and tells you which project it came from.
-2. **After a fix is confirmed**, it calls `save_fix` with the project, error, root cause, fix and commands.
+2. **After a fix is confirmed** (you say it worked, or the command succeeds), it calls `save_fix` with the
+   project, error, root cause, fix and commands. If you just move on, it asks once: *"Did this solve your
+   error?"* and saves only if you agree.
 3. The same error coming back (even with different paths, ports, repo names or extra lines) is
    recognised as a **repeat**, not a duplicate, which powers the "repeat offenders" view.
 
@@ -91,7 +93,7 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   official MCP Registry.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
   container (62 MB RAM).
-- **109 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
+- **111 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
   client, every API route, timing, sync, team mode, importer, deployment config, the hook.
 
 ### Experimental: semantic search (local only)
@@ -233,10 +235,10 @@ your project's or global `CLAUDE.md` (or `AGENTS.md` for other agents). File:
 
 ```markdown
 ## DejaFix (error memory)
-- Before debugging any error, call `search_past_errors` with the key error lines. If a past fix
+- Whenever I mention an error, first call `search_past_errors` with the key error lines. If a past fix
   matches, try it first and say which project and date it came from.
-- After an error is confirmed fixed, call `save_fix` with project, error_message, cause, fix and
-  commands. Do this without being asked.
+- When the fix is confirmed, call `save_fix` with project, error_message, cause, fix and commands,
+  without being asked. If I move on without saying, ask once if it worked; save only if I agree.
 - If you reused a fix from DejaFix, call `mark_fix_result` with worked true/false.
 - Never put secrets in these fields (DejaFix also redacts them).
 ```
@@ -251,7 +253,7 @@ into `~/.claude/settings.json` and fix the path to
 
 | Tool | What it does |
 |---|---|
-| `save_fix(project, error_message, cause, fix, commands?, tags?, category?)` | Save a confirmed fix. Returns id, whether it was **new or a repeat**, `times_seen`, secrets redacted |
+| `save_fix(project, error_message, cause, fix, commands?, tags?, category?, minutes_spent?, repeat_of?)` | Save a confirmed fix. Returns id, whether it was **new or a repeat**, `times_seen`, secrets redacted |
 | `search_past_errors(query, project?, limit=5)` | Ranked past fixes: readable summary for the model + structured data |
 | `list_projects()` | Projects with fix counts |
 | `get_project_timeline(project)` | Chronological fixes and repeats for one project |

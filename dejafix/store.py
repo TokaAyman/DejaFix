@@ -160,7 +160,10 @@ class Store:
         minutes_spent: float | None = None,
         uid: str | None = None,
         saved_by: str | None = None,
+        repeat_of: int | None = None,
     ) -> SaveResult:
+        """Save a fix. `repeat_of` is the id of the past fix the caller reused: the AI often rewords
+        the error, so this links the repeat even when the text alone would not match."""
         if uid:  # sync: this exact occurrence is already here -> no-op
             done = self._existing_occurrence(uid)
             if done is not None:
@@ -200,7 +203,10 @@ class Store:
         with connect(self.path) as conn:
             existing = conn.execute(
                 "SELECT * FROM fixes WHERE error_fingerprint = ?", (fp,)
-            ).fetchone() or self._find_near(conn, err)
+            ).fetchone()
+            if existing is None and repeat_of is not None:
+                existing = conn.execute("SELECT * FROM fixes WHERE id = ?", (repeat_of,)).fetchone()
+            existing = existing or self._find_near(conn, err)
             if existing is None:
                 cap = config.max_fixes()
                 if cap and conn.execute("SELECT COUNT(*) FROM fixes").fetchone()[0] >= cap:

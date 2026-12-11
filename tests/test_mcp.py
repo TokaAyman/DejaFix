@@ -44,6 +44,8 @@ def test_lists_all_tools_with_descriptions(store: Store) -> None:
         assert t.description and len(t.description) > 30
         assert "ctx" not in json.dumps(t.input_schema)  # Context is injected, not a parameter
     assert instructions and "search_past_errors" in instructions
+    assert "BEFORE you answer, even if you already" in instructions  # plain chats must search too
+    assert "Did this solve your error?" in instructions and "Save only if they agree" in instructions
 
 
 def test_save_then_repeat(store: Store) -> None:
@@ -112,3 +114,21 @@ def test_recent_resource_and_prompt(store: Store) -> None:
 def test_limit_validation(store: Store, bad_limit: int) -> None:
     r = call(store, "search_past_errors", {"query": "x", "limit": bad_limit})
     assert r.is_error
+
+
+def test_search_result_reminds_the_ai_to_confirm_before_saving(store: Store) -> None:
+    store.save_fix("shop-api", SSH, fix="ssh-add")
+    for query in (SSH, "an unknown zzz problem"):  # with and without matches
+        text = call(store, "search_past_errors", {"query": query}).content[0].text
+        assert "call save_fix" in text and "Did this solve your error?" in text
+
+
+def test_repeat_of_links_a_reworded_error(store: Store) -> None:
+    old = store.save_fix("blog-site", "error: src refspec main does not match any", fix="commit first")
+    args = {"project": "landing-page", "error_message": "cannot push: the main branch is missing on this new repo",
+            "cause": "no commits", "fix": "commit first"}
+    linked = structured(call(store, "save_fix", {**args, "repeat_of": old.id}))
+    assert linked["id"] == old.id and linked["is_new"] is False and linked["times_seen"] == 2
+    assert store.get_fix(old.id).projects == ["blog-site", "landing-page"]
+    unknown = structured(call(store, "save_fix", {**args, "repeat_of": 9999}))  # bad id: normal detection
+    assert unknown["is_new"] is True

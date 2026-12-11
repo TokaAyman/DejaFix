@@ -27,19 +27,30 @@ log = logging.getLogger("dejafix.mcp")
 REPO_URL = "https://github.com/TokaAyman/DejaFix"
 
 INSTRUCTIONS = """\
-DejaFix is the user's long-term memory of errors they have already fixed, across all their projects.
+DejaFix is the user's memory of errors they have already fixed, across all their projects.
+These rules apply in every conversation, including a simple chat question about an error.
 
-Follow these rules on every coding task:
-1. BEFORE debugging ANY error (stack trace, failed command, failed build/install/push, HTTP error),
-   call `search_past_errors` with the key error text. If a past fix matches, try that fix first
-   and tell the user it came from DejaFix (mention the original project and date).
-2. AFTER an error is confirmed fixed (the command/test/build now succeeds), call `save_fix` with
-   the project name (the repo/folder name), the original error message, the root cause, the fix,
-   and the exact commands used. Do this without being asked. Never include secrets; DejaFix also
-   redacts tokens and keys automatically.
-3. If you reused a fix from DejaFix, call `mark_fix_result` with worked=true or worked=false.
-Keep it quiet and fast: one search before debugging, one save after fixing.
+1. SEARCH FIRST. Whenever the user mentions an error (pasted, described in their own words, or
+   produced by a command you ran), call `search_past_errors` BEFORE you answer, even if you already
+   know the solution: the user wants to know whether they solved it before, and how. If a past fix
+   matches, lead with it and name the project it came from. Otherwise answer normally.
+2. FIND OUT IF IT WORKED. Users often do not say so.
+   - Confirmed: the user says it worked (any wording), or you re-ran the command and it succeeded.
+     Go to rule 3 without asking.
+   - Unclear: the user moves on to another topic, or stops asking about the error. Answer their new
+     message, then ask once: "Did this solve your error? If yes, I'll save the fix to DejaFix."
+     Save only if they agree. Do not ask again if they ignore it or say no.
+   - Not solved: keep helping. Never save a fix that was not confirmed.
+3. SAVE. Once confirmed, call `save_fix` without being asked: project (repo/folder name), the original
+   error message, root cause, the fix, and the exact commands. Never include secrets; DejaFix also
+   redacts tokens and keys.
+4. If the fix came from DejaFix, pass its id as `repeat_of` when saving, and also call `mark_fix_result` with worked=true or worked=false.
+Keep it quiet: one search per error, at most one question, one save.
 """
+
+# Repeated in every search result, so clients that ignore server instructions still see it.
+AFTER_SEARCH = ("Next: when the user confirms it worked, call save_fix. If they move on without saying, "
+                "ask once: \"Did this solve your error? If yes, I'll save the fix to DejaFix.\"")
 
 ReadOnly = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 
@@ -72,7 +83,7 @@ def _user_name(ctx: Context | None) -> str | None:
 
 def _summarize(hits: list[Any], query: str) -> str:
     if not hits:
-        return f"No past fixes found for: {query[:120]!r}. Debug normally, then call save_fix."
+        return f"No past fixes found for: {query[:120]!r}. Help the user solve it.\n{AFTER_SEARCH}"
     lines = [f"Found {len(hits)} past fix(es). Best match first:"]
     for i, h in enumerate(hits, 1):
         f = h.fix
@@ -85,6 +96,7 @@ def _summarize(hits: list[Any], query: str) -> str:
             f"   fix:   {f.fix[:300]}"
             + (f"\n   cmds:  {f.commands[:300]}" if f.commands else "")
         )
+    lines.append(AFTER_SEARCH)
     return "\n".join(lines)
 
 
@@ -109,8 +121,9 @@ def build_server(store: Store | None = None) -> MCPServer:
 
     @mcp.tool(
         title="Save a confirmed fix",
-        description="Save an error and how it was fixed, after the fix is confirmed to work. Call this "
-                    "automatically after every solved error. If the same error was seen before (in any "
+        description="Save an error and how it was fixed. Call this without being asked as soon as the fix is "
+                    "confirmed: the user says it worked, or the command now succeeds. If the user moves on "
+                    "without saying, ask once whether it solved the error and save only if they agree. If the same error was seen before (in any "
                     "project) it is counted as a repeat instead of a duplicate. Secrets are redacted.",
     )
     def save_fix(
@@ -126,6 +139,9 @@ def build_server(store: Store | None = None) -> MCPServer:
         minutes_spent: Annotated[float | None, Field(
             ge=0, le=600, description="Optional: minutes spent debugging, if known. Otherwise DejaFix measures it "
                                      "from the earlier search_past_errors call for this error.")] = None,
+        repeat_of: Annotated[int | None, Field(
+            description="Id (#number) of the past fix from search_past_errors that solved this error, if you "
+                        "reused one. Links this save as a repeat. Only for the same error.")] = None,
         ctx: Context | None = None,
     ) -> SaveResult:
         log.info("tool save_fix project=%s", project)
@@ -133,14 +149,15 @@ def build_server(store: Store | None = None) -> MCPServer:
             return st().save_fix(project=project, error_message=error_message, cause=cause, fix=fix,
                                  commands=commands, tags=tags, category=category,
                                  tool_context=_client_name(ctx), minutes_spent=minutes_spent,
-                                 saved_by=_user_name(ctx))
+                                 saved_by=_user_name(ctx), repeat_of=repeat_of)
         except ValueError as e:
             raise ToolError(str(e)) from e
 
     @mcp.tool(
         title="Search past errors",
-        description="Search the user's history of fixed errors. Call this FIRST, before debugging any "
-                    "error, with the key error text. Returns ranked past fixes (exact repeats first) "
+        description="Search the user's history of fixed errors. Call this FIRST whenever the user "
+                    "mentions any error, before answering, even if you already know the solution and even in a "
+                    "simple chat. Pass the key error text. Returns ranked past fixes (exact repeats first) "
                     "with cause, fix, commands, project and how often it happened.",
         annotations=ReadOnly,
     )
@@ -236,7 +253,8 @@ def build_server(store: Store | None = None) -> MCPServer:
     def debug_with_memory(error: str) -> str:
         return (f"I hit this error:\n\n{error}\n\nFirst call search_past_errors with the key lines. "
                 "If a past fix matches, apply it and tell me which project it came from. Otherwise "
-                "debug it, and once it is fixed call save_fix with cause, fix and commands.")
+                "debug it. Once I confirm it is fixed, call save_fix with cause, fix and commands. If I move "
+                "on without saying, ask me once if it was solved before saving.")
 
     return mcp
 
