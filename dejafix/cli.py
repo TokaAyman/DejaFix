@@ -136,6 +136,34 @@ def cmd_import(args: argparse.Namespace) -> None:
     print(f"Imported {len(items)} entries: {new} new fixes, {repeats} repeats.")
 
 
+def cmd_import_claude(args: argparse.Namespace) -> None:
+    from .importers import claude_code as cc
+    projects_dir = Path(args.dir).expanduser() if args.dir else cc.default_projects_dir()
+    if not projects_dir.is_dir():
+        raise SystemExit(f"No Claude Code history found at {projects_dir}")
+    found = cc.scan(projects_dir, since=args.since)
+    print(f"Scanned {projects_dir}: {len(found)} fixed error(s) found.")
+    for c in found:
+        head = cc.headline(c.error_message)[:90]
+        print(f"  {c.seen_at[:10]}  {c.project:<20} {head}")
+    if not found:
+        return
+    if args.apply:
+        new = repeats = 0
+        for c in found:
+            r = _save(args, c.to_import())
+            new += r["is_new"]
+            repeats += not r["is_new"]
+        print(f"Imported: {new} new fixes, {repeats} repeats.")
+    else:
+        out = Path(args.out).expanduser()
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(cc.to_json(found), encoding="utf-8")
+        print(f"\nReview file (already redacted): {out}\n"
+              f"Edit or delete entries, then run:  dejafix import \"{out}\"\n"
+              f"(or re-run with --apply to import everything directly)")
+
+
 def cmd_export(args: argparse.Namespace) -> None:
     from .store import Store
     store = Store()
@@ -197,6 +225,13 @@ def build_parser() -> argparse.ArgumentParser:
     i = sub.add_parser("import", help="Import fixes from a JSON file")
     i.add_argument("file")
     i.set_defaults(func=cmd_import)
+
+    ic = sub.add_parser("import-claude", help="Backfill fixes from Claude Code session logs (local)")
+    ic.add_argument("--dir", help="Claude Code projects folder (default: ~/.claude/projects)")
+    ic.add_argument("--since", help="Only errors on/after this ISO date, e.g. 2026-08-01")
+    ic.add_argument("--out", default="~/.dejafix/claude-import.json", help="Review file (dry run)")
+    ic.add_argument("--apply", action="store_true", help="Import directly instead of writing a review file")
+    ic.set_defaults(func=cmd_import_claude)
 
     sub.add_parser("export", help="Print all history as importable JSON").set_defaults(func=cmd_export)
 

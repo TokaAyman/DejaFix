@@ -23,8 +23,8 @@ embeddings = ["sentence-transformers>=3"]
 dejafix = "dejafix.cli:main"
 dejafix-mcp = "dejafix.mcp_server:main"
 
-[tool.setuptools]
-packages = ["dejafix"]
+[tool.setuptools.packages.find]
+include = ["dejafix*"]
 
 [tool.setuptools.package-data]
 dejafix = ["static/**/*"]

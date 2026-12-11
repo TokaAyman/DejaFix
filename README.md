@@ -64,6 +64,9 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   high-entropy strings. Unit-tested, including "normal error text is left alone".
 - **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
   weekly activity, repeat offenders, project timeline, search with highlighted matches, dark mode, mobile.
+- **Starts full, not empty**: `dejafix import-claude` scans your local Claude Code session logs for
+  errors that were fixed later in the same session (a failed command, then the same kind of command
+  succeeding) and imports error, cause, fix and commands, redacted, after a review step.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
   container (62 MB RAM). Publishes an **MCP Server Card** (SEP-2127) for registries.
 - **77 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
@@ -228,6 +231,8 @@ Also: resource `dejafix://recent` (last 10 fixes), resource template `dejafix://
 dejafix add                                   # prompts for project, error, cause, fix
 dejafix search "permission denied publickey"  # ranked past fixes with commands
 dejafix import fixes.json                     # bulk import ([{project, error, cause, fix, ...}])
+dejafix import-claude                         # find fixed errors in ~/.claude/projects → review file
+dejafix import-claude --since 2026-08-01 --apply   # import them directly
 dejafix export > backup.json                  # everything, importable
 dejafix seed --reset                          # fictional demo data
 dejafix serve --port 8000                     # dashboard + API + /mcp
@@ -274,13 +279,15 @@ safety) · pytest · Docker · Render.
   re-seeds fictional data. For private use run it locally, or deploy with `DEJAFIX_API_TOKEN` and a
   persistent disk.
 - **Single user**: one database, no accounts or per-team permissions yet.
+- **The Claude Code importer is heuristic**: it only finds errors that were fixed by re-running the
+  same kind of command in the same session; explanations are taken from the assistant's text, so the
+  review file is worth a quick look before importing.
 - **Redaction is pattern-based**: it covers common token formats and key=value secrets, but cannot
   guarantee catching every secret format.
 
 ## Future work
 
 - Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
-- Import past errors from Claude Code session logs, so the memory starts full instead of empty.
 - Team mode: shared server with per-user tokens, project permissions and "who fixed this".
 - Measure real time saved (time from match to confirmed fix vs. the original fix).
 - Sync between a local memory and a cloud memory; weekly digest of repeat offenders.
