@@ -1,6 +1,6 @@
 # Submission kit (lablab.ai Agent Stack 48)
 
-Track: **Tools & Toolkits for AI Agents**. Internal deadline: **Sat Dec 13, 4 PM Cairo**.
+Track: **Tools & Toolkits for AI Agents**. Internal deadline: **Sun Dec 13, 4 PM Cairo**.
 
 ## Links
 

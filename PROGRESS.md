@@ -38,12 +38,12 @@
 
 ## Next
 - User: publish to the MCP Registry (docs/mcp-registry.md).
-- User: record the 3-minute video (docs/submission.md), submit on lablab before Sat 4 PM Cairo.
+- User: record the 3-minute video (docs/submission.md), submit on lablab before Sun Dec 13, 4 PM Cairo.
 - Wellknown: DONE. https://wellknown.network/agents/dejafix, live, verified owner (Dec 11).
 - M6 (optional): Claude Code session-log importer, local embeddings, weekly digest.
 
 ## Hackathon constraints (Agent Stack 48, track: Tools & Toolkits for AI Agents)
-- **Internal deadline: Sat Dec 13, 4 PM Cairo** (site says 5 PM / 6 PM in different places).
+- **Internal deadline: Sun Dec 13, 4 PM Cairo** (site says 5 PM / 6 PM in different places).
 - Submit: public GitHub repo, working demo URL, recorded demo video, cover image, project page
   (description, technical architecture, use case, integrations, tags).
 - Demo + committed data must be fictional (no author personal data). Demo dev persona: "sam".
