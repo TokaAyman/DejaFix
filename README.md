@@ -310,7 +310,7 @@ safety) · pytest · Docker · Render.
 ## Future work
 
 - Team mode, next steps: project-level permissions and per-user dashboards.
-- Publish to the official MCP Registry.
+- Official MCP Registry: listing file ready ([`server.json`](server.json), steps in [docs/mcp-registry.md](docs/mcp-registry.md)).
 
 ## Author and tools
 

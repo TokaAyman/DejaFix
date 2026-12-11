@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.TokaAyman/dejafix",
+  "title": "DejaFix",
+  "description": "Memory of every error you have fixed: search past fixes before debugging, save new ones after.",
+  "repository": {
+    "url": "https://github.com/TokaAyman/DejaFix",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://dejafix.onrender.com/mcp"
+    }
+  ]
+}

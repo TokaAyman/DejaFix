@@ -120,3 +120,18 @@ def test_render_hostname_is_allowed(monkeypatch: pytest.MonkeyPatch, store: Stor
     with TestClient(create_app(store), base_url="https://dejafix.onrender.com") as c:
         assert c.post("/mcp", json=INIT, headers=MCP_HEADERS).status_code == 200
         assert c.post("/mcp", json=INIT, headers={**MCP_HEADERS, "Host": "evil.example"}).status_code == 421
+
+
+def test_registry_server_json_matches_server_card() -> None:
+    import json
+    from pathlib import Path
+
+    from dejafix import __version__
+    from dejafix.discovery import DESCRIPTION, SERVER_NAME
+
+    reg = json.loads((Path(__file__).resolve().parents[1] / "server.json").read_text(encoding="utf-8"))
+    assert reg["$schema"].endswith("/server.schema.json")
+    assert reg["name"] == SERVER_NAME and reg["name"].startswith("io.github.")
+    assert reg["description"] == DESCRIPTION and len(reg["description"]) <= 100  # registry limit
+    assert reg["version"] == __version__
+    assert reg["remotes"] == [{"type": "streamable-http", "url": "https://dejafix.onrender.com/mcp"}]
