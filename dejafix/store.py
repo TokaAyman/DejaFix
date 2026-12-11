@@ -1,0 +1,402 @@
+"""All reads/writes of fix history. MCP server, REST API and CLI all call this module."""
+
+from __future__ import annotations
+
+import logging
+import math
+import re
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Iterable
+
+from . import config
+from .categorize import CATEGORIES, categorize
+from .db import connect, init_db
+from .fingerprint import fingerprint
+from .models import (
+    CategoryCount,
+    Fix,
+    FixDetail,
+    Occurrence,
+    ProjectSummary,
+    RepeatOffender,
+    SaveResult,
+    SearchHit,
+    Stats,
+    TimelineEvent,
+    WeekBucket,
+)
+from .redact import redact_with_count
+
+log = logging.getLogger("dejafix.store")
+
+MAX_FIELD_CHARS = 20_000
+
+_STOPWORDS = frozenset(
+    "a an and are as at be but by for from has have i in is it its of on or that the this to was "
+    "were will with error errors fatal failed fail warning".split()
+)
+
+
+class NotFoundError(LookupError):
+    pass
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_tags(tags: str | Iterable[str] | None) -> list[str]:
+    if not tags:
+        return []
+    items = tags.split(",") if isinstance(tags, str) else list(tags)
+    seen: list[str] = []
+    for t in items:
+        t = t.strip().lower()
+        if t and t not in seen:
+            seen.append(t)
+    return seen
+
+
+def _row_to_fix(row: sqlite3.Row) -> Fix:
+    d = dict(row)
+    d["tags"] = _parse_tags(d.get("tags"))
+    d["worked"] = None if d.get("worked") is None else bool(d["worked"])
+    return Fix(**{k: v for k, v in d.items() if k in Fix.model_fields})
+
+
+class Store:
+    def __init__(self, path: Path | str | None = None) -> None:
+        self.path = Path(path) if path else config.db_path()
+        init_db(self.path)
+
+    # ------------------------------------------------------------------ write
+
+    def save_fix(
+        self,
+        project: str,
+        error_message: str,
+        fix: str,
+        cause: str = "",
+        commands: str | None = None,
+        tags: str | Iterable[str] | None = None,
+        category: str | None = None,
+        tool_context: str | None = None,
+        seen_at: str | None = None,
+    ) -> SaveResult:
+        project = (project or "").strip()
+        if not project:
+            raise ValueError("project is required")
+        if not (error_message or "").strip():
+            raise ValueError("error_message is required")
+        if not (fix or "").strip():
+            raise ValueError("fix is required")
+
+        redacted = 0
+        fields: dict[str, str | None] = {}
+        for name, value in (
+            ("error_message", error_message),
+            ("cause", cause or ""),
+            ("fix", fix),
+            ("commands", commands),
+        ):
+            if value is None:
+                fields[name] = None
+                continue
+            clean, n = redact_with_count(value.strip()[:MAX_FIELD_CHARS])
+            fields[name] = clean
+            redacted += n
+
+        err = fields["error_message"] or ""
+        fp = fingerprint(err)
+        cat = (category or "").strip().lower()
+        if cat not in CATEGORIES:
+            cat = categorize(f"{err}\n{fields['cause']}")
+        tag_list = _parse_tags(tags)
+        when = seen_at or utcnow()
+        client = tool_context or config.default_client()
+
+        with connect(self.path) as conn:
+            existing = conn.execute(
+                "SELECT * FROM fixes WHERE error_fingerprint = ?", (fp,)
+            ).fetchone()
+            if existing is None:
+                cur = conn.execute(
+                    """INSERT INTO fixes (project, error_message, error_fingerprint, category, cause,
+                           fix, commands, tags, tool_context, created_at, last_seen_at, times_seen)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)""",
+                    (project, err, fp, cat, fields["cause"], fields["fix"], fields["commands"],
+                     ",".join(tag_list), client, when, when),
+                )
+                fix_id = int(cur.lastrowid or 0)
+                times_seen, is_new = 1, True
+            else:
+                fix_id = int(existing["id"])
+                times_seen = int(existing["times_seen"]) + 1
+                is_new = False
+                merged_tags = _parse_tags(_parse_tags(existing["tags"]) + tag_list)
+                # Latest confirmed fix wins; keep old values when new ones are empty.
+                conn.execute(
+                    """UPDATE fixes SET times_seen = ?, last_seen_at = MAX(last_seen_at, ?),
+                           fix = ?, cause = ?, commands = ?, tags = ?
+                       WHERE id = ?""",
+                    (times_seen, when, fields["fix"] or existing["fix"],
+                     fields["cause"] or existing["cause"],
+                     fields["commands"] or existing["commands"],
+                     ",".join(merged_tags), fix_id),
+                )
+            conn.execute(
+                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context) VALUES (?, ?, ?, ?)",
+                (fix_id, project, when, client),
+            )
+
+        if is_new:
+            msg = f"Saved new fix #{fix_id} for project '{project}'."
+        else:
+            msg = (f"Repeat error: fix #{fix_id} has now been seen {times_seen} times "
+                   f"(first fixed in '{existing['project']}').")
+        if redacted:
+            msg += f" Redacted {redacted} secret(s) before saving."
+        log.info("save_fix project=%s id=%s new=%s seen=%s redacted=%s",
+                 project, fix_id, is_new, times_seen, redacted)
+        return SaveResult(id=fix_id, is_new=is_new, times_seen=times_seen, fingerprint=fp,
+                          category=cat, redacted_secrets=redacted, message=msg)
+
+    def mark_fix_result(self, fix_id: int, worked: bool) -> Fix:
+        col = "worked_count" if worked else "failed_count"
+        with connect(self.path) as conn:
+            cur = conn.execute(
+                f"UPDATE fixes SET worked = ?, {col} = {col} + 1 WHERE id = ?",
+                (1 if worked else 0, fix_id),
+            )
+            if cur.rowcount == 0:
+                raise NotFoundError(f"No fix with id {fix_id}")
+            row = conn.execute("SELECT * FROM fixes WHERE id = ?", (fix_id,)).fetchone()
+        log.info("mark_fix_result id=%s worked=%s", fix_id, worked)
+        return _row_to_fix(row)
+
+    # ------------------------------------------------------------------- read
+
+    def get_fix(self, fix_id: int) -> FixDetail:
+        with connect(self.path) as conn:
+            row = conn.execute("SELECT * FROM fixes WHERE id = ?", (fix_id,)).fetchone()
+            if row is None:
+                raise NotFoundError(f"No fix with id {fix_id}")
+            occ = conn.execute(
+                "SELECT * FROM occurrences WHERE fix_id = ? ORDER BY seen_at, id", (fix_id,)
+            ).fetchall()
+        occurrences = [Occurrence(**dict(o)) for o in occ]
+        projects = list(dict.fromkeys(o.project for o in occurrences))
+        return FixDetail(**_row_to_fix(row).model_dump(), occurrences=occurrences, projects=projects)
+
+    def _projects_for(self, conn: sqlite3.Connection, ids: list[int]) -> dict[int, list[str]]:
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        rows = conn.execute(
+            f"SELECT fix_id, project, MIN(seen_at) AS first FROM occurrences "
+            f"WHERE fix_id IN ({marks}) GROUP BY fix_id, project ORDER BY first",
+            ids,
+        ).fetchall()
+        out: dict[int, list[str]] = {}
+        for r in rows:
+            out.setdefault(r["fix_id"], []).append(r["project"])
+        return out
+
+    def search(self, query: str, project: str | None = None, limit: int = 5,
+               category: str | None = None) -> list[SearchHit]:
+        """Exact fingerprint match first, then FTS5/BM25 ranked by feedback and frequency."""
+        query = (query or "").strip()
+        limit = max(1, min(limit, 100))
+        if not query:
+            return []
+        clean_query, _ = redact_with_count(query)
+        fp = fingerprint(clean_query)
+        tokens = [t for t in dict.fromkeys(re.findall(r"[a-z][a-z0-9_]+", clean_query.lower()))
+                  if t not in _STOPWORDS][:32]
+
+        filters, params = [], []
+        if project:
+            filters.append("(f.project = ? OR f.id IN (SELECT fix_id FROM occurrences WHERE project = ?))")
+            params += [project, project]
+        if category:
+            filters.append("f.category = ?")
+            params.append(category)
+        where_extra = (" AND " + " AND ".join(filters)) if filters else ""
+
+        hits: dict[int, SearchHit] = {}
+        with connect(self.path) as conn:
+            exact = conn.execute(
+                f"SELECT f.* FROM fixes f WHERE f.error_fingerprint = ?{where_extra}", [fp, *params]
+            ).fetchone()
+            if exact:
+                hits[exact["id"]] = SearchHit(fix=_row_to_fix(exact), score=1000.0, match="exact")
+
+            if tokens:
+                match_expr = " OR ".join(f'"{t}"' for t in tokens)
+                rows = conn.execute(
+                    f"""SELECT f.*, bm25(fixes_fts, 10.0, 3.0, 2.0, 4.0, 1.0) AS rank
+                        FROM fixes_fts JOIN fixes f ON f.id = fixes_fts.rowid
+                        WHERE fixes_fts MATCH ?{where_extra}
+                        ORDER BY rank LIMIT ?""",
+                    [match_expr, *params, limit * 5],
+                ).fetchall()
+                for r in rows:
+                    if r["id"] in hits:
+                        continue
+                    # bm25() is "lower is better"; negate and floor so tiny corpora
+                    # (where IDF clamps near zero) can't flip the sign of the boosts.
+                    relevance = max(-float(r["rank"]), 0.0) + 0.01
+                    feedback = (1 + r["worked_count"]) / (1 + r["failed_count"] * 2)
+                    feedback = min(2.0, max(0.25, feedback))
+                    frequency = 1 + 0.15 * math.log(max(1, r["times_seen"]))
+                    hits[r["id"]] = SearchHit(fix=_row_to_fix(r), score=round(relevance * feedback * frequency, 4),
+                                              match="text")
+
+            ranked = sorted(hits.values(), key=lambda h: h.score, reverse=True)[:limit]
+            projects = self._projects_for(conn, [h.fix.id for h in ranked])
+        for h in ranked:
+            h.projects = projects.get(h.fix.id, [h.fix.project])
+        log.info("search q=%r project=%s hits=%d", query[:80], project, len(ranked))
+        return ranked
+
+    def list_fixes(self, project: str | None = None, q: str | None = None, category: str | None = None,
+                   date_from: str | None = None, date_to: str | None = None,
+                   limit: int = 50, offset: int = 0) -> list[Fix]:
+        if q:
+            hits = self.search(q, project=project, limit=limit + offset, category=category)
+            fixes = [h.fix for h in hits]
+            if date_from:
+                fixes = [f for f in fixes if f.last_seen_at >= date_from]
+            if date_to:
+                fixes = [f for f in fixes if f.created_at <= date_to]
+            return fixes[offset:offset + limit]
+        sql, params = "SELECT * FROM fixes f WHERE 1=1", []
+        if project:
+            sql += " AND (f.project = ? OR f.id IN (SELECT fix_id FROM occurrences WHERE project = ?))"
+            params += [project, project]
+        if category:
+            sql += " AND f.category = ?"
+            params.append(category)
+        if date_from:
+            sql += " AND f.last_seen_at >= ?"
+            params.append(date_from)
+        if date_to:
+            sql += " AND f.created_at <= ?"
+            params.append(date_to)
+        sql += " ORDER BY f.last_seen_at DESC, f.id DESC LIMIT ? OFFSET ?"
+        params += [max(1, min(limit, 500)), max(0, offset)]
+        with connect(self.path) as conn:
+            return [_row_to_fix(r) for r in conn.execute(sql, params).fetchall()]
+
+    def recent(self, limit: int = 10) -> list[Fix]:
+        return self.list_fixes(limit=limit)
+
+    def list_projects(self) -> list[ProjectSummary]:
+        with connect(self.path) as conn:
+            rows = conn.execute(
+                """SELECT o.project,
+                          COUNT(DISTINCT o.fix_id) AS fix_count,
+                          COUNT(*) AS occurrence_count,
+                          COUNT(DISTINCT CASE WHEN f.project <> o.project THEN o.fix_id END) AS repeats_from_elsewhere,
+                          MAX(o.seen_at) AS last_activity
+                   FROM occurrences o JOIN fixes f ON f.id = o.fix_id
+                   GROUP BY o.project ORDER BY last_activity DESC"""
+            ).fetchall()
+        return [ProjectSummary(**dict(r)) for r in rows]
+
+    def timeline(self, project: str | None = None, limit: int = 500,
+                 after_id: int | None = None) -> list[TimelineEvent]:
+        sql = """
+            WITH ranked AS (
+                SELECT o.*, ROW_NUMBER() OVER (PARTITION BY o.fix_id ORDER BY o.seen_at, o.id) AS n
+                FROM occurrences o
+            )
+            SELECT r.id AS occurrence_id, r.seen_at, r.project,
+                   CASE WHEN r.n = 1 THEN 'new' ELSE 'repeat' END AS kind,
+                   f.id AS fix_id, f.project AS origin_project, f.error_message, f.category,
+                   f.cause, f.fix, f.times_seen
+            FROM ranked r JOIN fixes f ON f.id = r.fix_id
+        """
+        params: list[object] = []
+        conds = []
+        if project:
+            conds.append("r.project = ?")
+            params.append(project)
+        if after_id is not None:
+            conds.append("r.id > ?")
+            params.append(after_id)
+        if conds:
+            sql += " WHERE " + " AND ".join(conds)
+        sql += " ORDER BY r.seen_at DESC, r.id DESC LIMIT ?"
+        params.append(max(1, min(limit, 2000)))
+        with connect(self.path) as conn:
+            rows = conn.execute(sql, params).fetchall()
+        return [TimelineEvent(**dict(r)) for r in rows]
+
+    def events_after(self, occurrence_id: int, limit: int = 50) -> list[TimelineEvent]:
+        """Occurrences newer than occurrence_id, oldest first (for the live feed)."""
+        events = self.timeline(limit=limit, after_id=occurrence_id)
+        return sorted(events, key=lambda e: e.occurrence_id)
+
+    def latest_occurrence_id(self) -> int:
+        with connect(self.path) as conn:
+            return int(conn.execute("SELECT COALESCE(MAX(id), 0) FROM occurrences").fetchone()[0])
+
+    def repeat_offenders(self, limit: int = 10) -> list[RepeatOffender]:
+        with connect(self.path) as conn:
+            rows = conn.execute(
+                """SELECT f.id AS fix_id, f.error_message, f.category, f.fix, f.times_seen,
+                          MIN(o.seen_at) AS first_seen, MAX(o.seen_at) AS last_seen
+                   FROM fixes f JOIN occurrences o ON o.fix_id = f.id
+                   WHERE f.times_seen > 1
+                   GROUP BY f.id ORDER BY f.times_seen DESC, last_seen DESC LIMIT ?""",
+                (max(1, min(limit, 100)),),
+            ).fetchall()
+            projects = self._projects_for(conn, [r["fix_id"] for r in rows])
+        return [RepeatOffender(**dict(r), projects=projects.get(r["fix_id"], [])) for r in rows]
+
+    def stats(self, now: datetime | None = None) -> Stats:
+        now = now or datetime.now(timezone.utc)
+        week_ago = (now - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with connect(self.path) as conn:
+            total_fixes = conn.execute("SELECT COUNT(*) FROM fixes").fetchone()[0]
+            total_occ = conn.execute("SELECT COUNT(*) FROM occurrences").fetchone()[0]
+            total_projects = conn.execute("SELECT COUNT(DISTINCT project) FROM occurrences").fetchone()[0]
+            new_week = conn.execute("SELECT COUNT(*) FROM fixes WHERE created_at >= ?", (week_ago,)).fetchone()[0]
+            occ_week = conn.execute("SELECT COUNT(*) FROM occurrences WHERE seen_at >= ?", (week_ago,)).fetchone()[0]
+            cats = conn.execute(
+                "SELECT category, COUNT(*) AS count FROM fixes GROUP BY category ORDER BY count DESC"
+            ).fetchall()
+            first_occ = {r[0] for r in conn.execute(
+                "SELECT MIN(id) FROM occurrences GROUP BY fix_id").fetchall()}
+            occ_rows = conn.execute("SELECT id, seen_at FROM occurrences").fetchall()
+
+        # Weekly buckets for the last 16 weeks (Monday start).
+        monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        starts = [monday - timedelta(weeks=i) for i in range(15, -1, -1)]
+        buckets = {s.strftime("%Y-%m-%d"): [0, 0] for s in starts}
+        for r in occ_rows:
+            try:
+                seen = datetime.fromisoformat(r["seen_at"].replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            ws = (seen - timedelta(days=seen.weekday())).strftime("%Y-%m-%d")
+            if ws in buckets:
+                buckets[ws][0 if r["id"] in first_occ else 1] += 1
+
+        repeats = total_occ - total_fixes
+        mpr = config.minutes_per_repeat()
+        return Stats(
+            total_fixes=total_fixes,
+            total_projects=total_projects,
+            total_occurrences=total_occ,
+            repeats_caught=repeats,
+            fixes_this_week=new_week,
+            repeats_this_week=max(0, occ_week - new_week),
+            minutes_per_repeat=mpr,
+            time_saved_minutes=repeats * mpr,
+            top_categories=[CategoryCount(category=r["category"], count=r["count"]) for r in cats],
+            weekly=[WeekBucket(week_start=k, new=v[0], repeats=v[1]) for k, v in buckets.items()],
+        )

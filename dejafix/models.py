@@ -1,0 +1,118 @@
+"""Pydantic models shared by the MCP tools (structured output) and the REST API."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+
+class Fix(BaseModel):
+    id: int
+    project: str = Field(description="Project where this error was first fixed.")
+    error_message: str
+    error_fingerprint: str
+    category: str
+    cause: str
+    fix: str
+    commands: str | None = None
+    tags: list[str] = []
+    tool_context: str | None = Field(None, description="Which AI client saved it.")
+    created_at: str
+    last_seen_at: str
+    times_seen: int
+    worked: bool | None = Field(None, description="Latest feedback: did the fix work?")
+    worked_count: int = 0
+    failed_count: int = 0
+
+
+class Occurrence(BaseModel):
+    id: int
+    fix_id: int
+    project: str
+    seen_at: str
+    tool_context: str | None = None
+
+
+class FixDetail(Fix):
+    occurrences: list[Occurrence] = []
+    projects: list[str] = Field([], description="Every project where this error appeared.")
+
+
+class SaveResult(BaseModel):
+    id: int
+    is_new: bool = Field(description="False means this error was seen before (a repeat).")
+    times_seen: int
+    fingerprint: str
+    category: str
+    redacted_secrets: int = Field(description="How many secrets were stripped before saving.")
+    message: str
+
+
+class SearchHit(BaseModel):
+    fix: Fix
+    score: float
+    match: Literal["exact", "text", "semantic"]
+    projects: list[str] = []
+
+
+class SearchResult(BaseModel):
+    summary: str
+    hits: list[SearchHit]
+
+
+class ProjectSummary(BaseModel):
+    project: str
+    fix_count: int = Field(description="Distinct errors seen in this project.")
+    occurrence_count: int
+    repeats_from_elsewhere: int = Field(description="Errors first fixed in another project.")
+    last_activity: str
+
+
+class TimelineEvent(BaseModel):
+    occurrence_id: int
+    seen_at: str
+    project: str
+    kind: Literal["new", "repeat"]
+    fix_id: int
+    origin_project: str
+    error_message: str
+    category: str
+    cause: str
+    fix: str
+    times_seen: int
+
+
+class RepeatOffender(BaseModel):
+    fix_id: int
+    error_message: str
+    category: str
+    fix: str
+    times_seen: int
+    projects: list[str]
+    first_seen: str
+    last_seen: str
+
+
+class CategoryCount(BaseModel):
+    category: str
+    count: int
+
+
+class WeekBucket(BaseModel):
+    week_start: str
+    new: int
+    repeats: int
+
+
+class Stats(BaseModel):
+    total_fixes: int
+    total_projects: int
+    total_occurrences: int
+    repeats_caught: int
+    fixes_this_week: int
+    repeats_this_week: int
+    minutes_per_repeat: int
+    time_saved_minutes: int
+    top_categories: list[CategoryCount]
+    weekly: list[WeekBucket]

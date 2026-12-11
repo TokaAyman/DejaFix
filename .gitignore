@@ -1,0 +1,31 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+
+# DejaFix databases (never commit real fix history)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node / dashboard
+node_modules/
+dashboard/dist/
+dejafix/static/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
