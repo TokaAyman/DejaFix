@@ -8,7 +8,7 @@
   <a href="https://dejafix.onrender.com"><b>Live demo</b></a> ·
   <a href="https://dejafix.onrender.com/mcp/server-card">MCP server card</a> ·
   <a href="#connect-your-ai">Connect your AI</a> ·
-  <a href="docs/wellknown.md">Wellknown</a> ·
+  <a href="https://wellknown.network/agents/dejafix">Wellknown listing</a> ·
   <a href="docs/judges-qa.md">Q&amp;A</a>
 </p>
 

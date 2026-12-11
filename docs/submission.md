@@ -7,6 +7,7 @@ Track: **Tools & Toolkits for AI Agents**. Internal deadline: **Sat Dec 13, 4 PM
 - Repo: https://github.com/TokaAyman/DejaFix
 - Demo: https://dejafix.onrender.com (MCP endpoint: https://dejafix.onrender.com/mcp)
 - Server card: https://dejafix.onrender.com/mcp/server-card
+- Wellknown listing: https://wellknown.network/agents/dejafix (live; claim pending)
 - Cover image: `docs/cover.png`
 
 ## Project page fields
