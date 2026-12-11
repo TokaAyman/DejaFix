@@ -57,8 +57,9 @@ Repeats are counted from data; the 15 minutes per repeat is a stated, configurab
 the dashboard. Measuring real time saved is listed as future work. The demo data is fictional.
 
 **What did AI tools do in this project?**
-Built with Claude Code (Claude Opus 5.5) as pair programmer; decisions, testing and deployment were
-driven and checked by the author. See the README section "Built with AI".
+Claude Code was used as an AI coding assistant for writing and testing code. The idea, scope, product
+and design decisions, real-world testing, deployment and Wellknown listing are the author's. See the
+README section "Author and tools".
 
 **What was the hardest part?**
 Making "same error" robust. Realistic repeats are never byte-identical, and the first version (exact

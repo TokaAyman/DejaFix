@@ -286,12 +286,16 @@ safety) · pytest · Docker · Render.
 - Sync between a local memory and a cloud memory; weekly digest of repeat offenders.
 - Publish to the official MCP Registry.
 
-## Built with AI
+## Author and tools
 
-Built solo for the **lablab.ai Agent Stack 48** hackathon (Tools & Toolkits for AI Agents track) with
-**Claude Code (Claude Opus 5.5)** as a pair programmer: architecture, code, tests, docs and deployment
-were developed in one Claude Code session, with every step reviewed and run by the author. Two real
-errors hit while building it (a Windows path issue and a missing PATH entry) are in the demo data.
+Created by **Toka Ayman Rashed** (sole author) for the **lablab.ai Agent Stack 48** hackathon (Tools &
+Toolkits for AI Agents track). The idea comes from re-debugging the same GitLab SSH and push errors in
+project after project. Toka defined the product and its scope, made the product and design decisions,
+tested it on real setups, deployed it and listed it on Wellknown.
+
+**AI tools used:** Claude Code as an AI coding assistant for writing and testing code under the author's
+direction. Two real errors hit while building it (a Windows path issue and a missing PATH entry) are in
+the demo data.
 
 ## License
 
