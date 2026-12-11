@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python /ABSOLUTE/PATH/TO/DejaFix/integrations/claude-code/dejafix_stop_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

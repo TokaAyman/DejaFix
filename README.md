@@ -1,0 +1,289 @@
+<p align="center"><img src="dashboard/public/favicon.svg" width="64" alt="DejaFix logo"></p>
+
+<h1 align="center">DejaFix</h1>
+
+<p align="center"><b>Give your AI coding assistant a memory of every error you have already fixed,<br>so you never solve the same problem twice.</b></p>
+
+<p align="center">
+  <a href="https://dejafix.onrender.com"><b>Live demo</b></a> ·
+  <a href="https://dejafix.onrender.com/mcp/server-card">MCP server card</a> ·
+  <a href="#connect-your-ai">Connect your AI</a> ·
+  <a href="docs/judges-qa.md">Q&amp;A</a>
+</p>
+
+![DejaFix dashboard](docs/screenshots/dashboard-light.png)
+
+> 🎬 **30-second demo:** _GIF placeholder: `docs/demo.gif`_. Live demo: https://dejafix.onrender.com
+> (free hosting: the first visit after 15 idle minutes takes ~50 s to wake up). Demo data is fictional.
+
+## The problem
+
+You hit `git@gitlab.com: Permission denied (publickey)` in one project, spend 40 minutes fixing it,
+and forget. Three months later, a new project, same error, same 40 minutes. Chat memory in Claude or
+ChatGPT does not keep a **structured, searchable, cross-project** history of fixes, and nobody keeps a
+spreadsheet of errors by hand.
+
+## The solution
+
+DejaFix is an **MCP server + dashboard** sharing one SQLite database. Your AI assistant uses it
+**automatically**:
+
+1. **Before debugging**, the assistant calls `search_past_errors`. A match? It reuses your old fix
+   and tells you which project it came from.
+2. **After a fix is confirmed**, it calls `save_fix` with the project, error, root cause, fix and commands.
+3. The same error coming back (even with different paths, ports, repo names or extra lines) is
+   recognised as a **repeat**, not a duplicate, which powers the "repeat offenders" view.
+
+You never type errors in by hand. The rules ship inside the MCP server's `instructions`, with a
+`CLAUDE.md` / `AGENTS.md` snippet and an optional Claude Code hook as backup.
+
+| | |
+|---|---|
+| ![search](docs/screenshots/search.png) | ![fix detail](docs/screenshots/fix-drawer.png) |
+| Paste an error, get the fix you already found | Full error, cause, fix, copyable commands, every occurrence |
+
+## Highlights
+
+- **Works with any MCP client**: Claude Code, Claude Desktop, claude.ai (custom connector, all plans),
+  Antigravity, Cursor. Local **stdio** *and* remote **streamable HTTP** at `/mcp`.
+- **Repeat detection**: errors are normalised (paths, line numbers, hashes, UUIDs, timestamps, ports,
+  usernames, repo URLs stripped) and fingerprinted, with a **fuzzy near-duplicate** fallback
+  (token overlap) measured on realistic data.
+- **Ranked search**: exact repeat → same error → SQLite **FTS5 / BM25** relevance, boosted by how
+  often a fix recurs and **down-ranked when it failed** last time (`mark_fix_result`).
+- **Secret redaction before anything is stored**: GitHub/GitLab tokens (`ghp_`, `glpat-`), `sk-` keys,
+  AWS `AKIA…`, Slack, Google, Stripe, npm, JWTs, private-key blocks, `Authorization` headers,
+  `password=` / `api_key:` values, credentials inside URLs (`https://oauth2:TOKEN@gitlab.com`), long
+  high-entropy strings. Unit-tested, including "normal error text is left alone".
+- **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
+  weekly activity, repeat offenders, project timeline, search with highlighted matches, dark mode, mobile.
+- **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
+  container (62 MB RAM). Publishes an **MCP Server Card** (SEP-2127) for registries.
+- **74 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
+  client, every API route, deployment config, the hook.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph clients["AI assistants (MCP clients)"]
+        CC["Claude Code"]
+        CD["Claude Desktop"]
+        AG["Antigravity / Cursor"]
+        CAI["claude.ai connector<br/>(web + mobile)"]
+    end
+
+    subgraph dejafix["DejaFix (one Python service)"]
+        STDIO["MCP server · stdio<br/>dejafix-mcp"]
+        HTTP["MCP · streamable HTTP<br/>/mcp"]
+        API["REST API + SSE<br/>/api/*"]
+        UI["Dashboard (React)<br/>/"]
+        CARD["Server Card<br/>/mcp/server-card"]
+        STORE["Store<br/>redact → fingerprint → dedupe → rank"]
+    end
+
+    DB[("SQLite<br/>fixes · occurrences · FTS5")]
+    CLI["CLI<br/>dejafix add · search · import"]
+
+    CC -- stdio --> STDIO
+    CD -- stdio --> STDIO
+    AG -- stdio / http --> STDIO
+    CAI -- HTTPS --> HTTP
+    CC -. http .-> HTTP
+    STDIO --> STORE
+    HTTP --> STORE
+    API --> STORE
+    CLI --> STORE
+    UI -- fetch + SSE --> API
+    STORE --> DB
+```
+
+**Write path:** `save_fix` → redact secrets → normalise + fingerprint → exact match or near-duplicate?
+→ increment `times_seen` + add an occurrence, else insert → FTS5 index updated by triggers → SSE
+pushes the event to open dashboards.
+
+## Quick start
+
+**Use it with your AI (local, private, 3 commands):**
+
+```bash
+git clone https://github.com/TokaAyman/DejaFix && cd DejaFix
+python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -e .                                  # installs `dejafix-mcp` and `dejafix`
+```
+
+Then [connect your AI](#connect-your-ai). Your memory lives in `~/.dejafix/dejafix.db`, shared by all
+projects (override with `DEJAFIX_DB`).
+
+**Run the dashboard with demo data (Docker, 1 command):**
+
+```bash
+docker build -t dejafix . && docker run --rm -p 8000:8000 dejafix   # → http://localhost:8000
+```
+
+**Or without Docker:** `cd dashboard && npm ci && npm run build && cd ..`, then
+`DEJAFIX_DB=demo.db dejafix seed && DEJAFIX_DB=demo.db dejafix serve`.
+
+## Connect your AI
+
+### Claude Code
+
+```bash
+# local, private (stdio)
+claude mcp add dejafix --scope user -- /path/to/DejaFix/.venv/bin/dejafix-mcp
+#   Windows: use forward slashes, e.g. D:/code/DejaFix/.venv/Scripts/dejafix-mcp.exe
+
+# remote (streamable HTTP), e.g. the live demo
+claude mcp add --transport http --scope user dejafix https://dejafix.onrender.com/mcp
+#   if the server has DEJAFIX_API_TOKEN set:  --header "Authorization: Bearer <token>"
+```
+
+Check with `/mcp` inside Claude Code: `dejafix` should be connected.
+
+### Claude Desktop (local, stdio)
+
+`claude_desktop_config.json` (Windows `%APPDATA%\Claude\`, macOS `~/Library/Application Support/Claude/`):
+
+```json
+{
+  "mcpServers": {
+    "dejafix": {
+      "command": "/path/to/DejaFix/.venv/bin/dejafix-mcp",
+      "env": { "DEJAFIX_DB": "/path/to/home/.dejafix/dejafix.db" }
+    }
+  }
+}
+```
+
+### claude.ai, Claude Desktop, mobile (remote)
+
+**Settings → Connectors → Add custom connector**, URL `https://<your-host>/mcp`, authentication
+**None** (or API key → `Authorization: Bearer` if you set a token). Available on every plan (Free: one
+custom connector); connectors also work in the mobile apps.
+
+### Antigravity
+
+`~/.gemini/config/mcp_config.json` (global) or `<workspace>/.agents/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "dejafix": { "command": "/path/to/DejaFix/.venv/bin/dejafix-mcp" },
+    "dejafix-remote": { "serverUrl": "https://dejafix.onrender.com/mcp" }
+  }
+}
+```
+
+### Other MCP clients (Cursor, …)
+
+Use your client's standard `mcpServers` config: command `dejafix-mcp` for stdio, or the URL
+`https://<host>/mcp` for streamable HTTP.
+
+## Make the AI use it automatically
+
+The MCP server already sends these rules as its `instructions`. For extra reliability, paste this into
+your project's or global `CLAUDE.md` (or `AGENTS.md` for other agents). File:
+[`integrations/CLAUDE.md`](integrations/CLAUDE.md).
+
+```markdown
+## DejaFix (error memory)
+- Before debugging any error, call `search_past_errors` with the key error lines. If a past fix
+  matches, try it first and say which project and date it came from.
+- After an error is confirmed fixed, call `save_fix` with project, error_message, cause, fix and
+  commands. Do this without being asked.
+- If you reused a fix from DejaFix, call `mark_fix_result` with worked true/false.
+- Never put secrets in these fields (DejaFix also redacts them).
+```
+
+**Optional Claude Code hook (`Stop` event):** if a session had an error but no `save_fix` call, it
+asks Claude once to save the fix (never loops, never breaks the session). Copy
+[`integrations/claude-code/settings.example.json`](integrations/claude-code/settings.example.json)
+into `~/.claude/settings.json` and fix the path to
+[`dejafix_stop_hook.py`](integrations/claude-code/dejafix_stop_hook.py).
+
+## MCP tools
+
+| Tool | What it does |
+|---|---|
+| `save_fix(project, error_message, cause, fix, commands?, tags?, category?)` | Save a confirmed fix. Returns id, whether it was **new or a repeat**, `times_seen`, secrets redacted |
+| `search_past_errors(query, project?, limit=5)` | Ranked past fixes: readable summary for the model + structured data |
+| `list_projects()` | Projects with fix counts |
+| `get_project_timeline(project)` | Chronological fixes and repeats for one project |
+| `get_repeat_offenders(limit=10)` | Errors that keep coming back, with the projects they hit |
+| `mark_fix_result(id, worked)` | Feedback; failed fixes rank lower |
+
+Also: resource `dejafix://recent` (last 10 fixes), resource template `dejafix://fix/{id}`, prompt
+`debug_with_memory`.
+
+## CLI
+
+```bash
+dejafix add                                   # prompts for project, error, cause, fix
+dejafix search "permission denied publickey"  # ranked past fixes with commands
+dejafix import fixes.json                     # bulk import ([{project, error, cause, fix, ...}])
+dejafix export > backup.json                  # everything, importable
+dejafix seed --reset                          # fictional demo data
+dejafix serve --port 8000                     # dashboard + API + /mcp
+dejafix --api https://dejafix.onrender.com stats   # any command against a remote server
+```
+
+## REST API
+
+Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category`, `date_from`,
+`date_to`), `GET /api/fixes/{id}`, `GET /api/search`, `GET /api/projects`, `GET /api/timeline`,
+`GET /api/repeat-offenders`, `GET /api/stats`, `GET /api/stream` (SSE), `GET /api/events` (polling),
+`POST /api/fixes`, `GET /health`, `GET /mcp/server-card`, `GET /.well-known/ai-catalog.json`.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DEJAFIX_DB` | `~/.dejafix/dejafix.db` | SQLite file (home folder so every project shares one memory) |
+| `DEJAFIX_MINUTES_PER_REPEAT` | `15` | Assumption behind "estimated time saved" |
+| `DEJAFIX_API_TOKEN` | unset | If set, writes and `/mcp` require `Authorization: Bearer <token>` |
+| `DEJAFIX_ALLOWED_HOSTS` | unset | Extra public hostnames for `/mcp` (Render/Railway hosts are detected automatically) |
+| `DEJAFIX_SEED_ON_START` | `0` (`1` in Docker) | Seed fictional demo data when the DB is empty |
+| `DEJAFIX_MAX_FIXES` | `0` (`500` in Docker) | Safety cap for public demos |
+
+Deployment guide (free hosting, findings, steps): [`docs/deploy.md`](docs/deploy.md).
+
+## Tech stack
+
+Python 3.11+ · official MCP Python SDK 2.x (`MCPServer`) · FastAPI + Uvicorn · SQLite + FTS5 ·
+React 19 + Vite + TypeScript + Tailwind CSS 4 (hand-built charts, colour pair checked for colour-blind
+safety) · pytest · Docker · Render.
+
+## Honest limitations
+
+- **"Time saved" is an estimate**: repeats caught × 15 minutes (configurable). Repeats are counted; the
+  15 minutes is an assumption, shown on screen.
+- **Capture depends on the assistant following instructions.** Server instructions + `CLAUDE.md` + the
+  optional hook make it reliable in practice, but an assistant can still skip a save.
+- **Fuzzy matching is lexical**, not semantic: two errors worded completely differently but with the same
+  cause will not be merged. Thresholds were measured on ~35 realistic errors, not a large benchmark.
+- **The public demo is shared and temporary**: free hosting wipes the disk on restart, and the demo
+  re-seeds fictional data. For private use run it locally, or deploy with `DEJAFIX_API_TOKEN` and a
+  persistent disk.
+- **Single user**: one database, no accounts or per-team permissions yet.
+- **Redaction is pattern-based**: it covers common token formats and key=value secrets, but cannot
+  guarantee catching every secret format.
+
+## Future work
+
+- Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
+- Import past errors from Claude Code session logs, so the memory starts full instead of empty.
+- Team mode: shared server with per-user tokens, project permissions and "who fixed this".
+- Measure real time saved (time from match to confirmed fix vs. the original fix).
+- Sync between a local memory and a cloud memory; weekly digest of repeat offenders.
+- Publish to the official MCP Registry.
+
+## Built with AI
+
+Built solo for the **lablab.ai Agent Stack 48** hackathon (Tools & Toolkits for AI Agents track) with
+**Claude Code (Claude Opus 5.5)** as a pair programmer: architecture, code, tests, docs and deployment
+were developed in one Claude Code session, with every step reviewed and run by the author. Two real
+errors hit while building it (a Windows path issue and a missing PATH entry) are in the demo data.
+
+## License
+
+[MIT](LICENSE) © 2026 Toka Ayman Rashed

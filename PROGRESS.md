@@ -23,9 +23,17 @@
   (SEP-2127) at `/mcp/server-card` + `/.well-known/ai-catalog.json`. docs/deploy.md, docs/wellknown.md.
   Container verified locally. 68 tests passing.
 
+- **M5** README (problem, Mermaid architecture, quick start, connect configs for Claude Code /
+  Desktop / claude.ai / Antigravity, CLAUDE.md snippet, tools, CLI, API, config, limitations,
+  future work, built-with-AI), `integrations/` (CLAUDE.md, AGENTS.md, optional Stop hook + tests),
+  docs/judges-qa.md, docs/submission.md (project page fields, 5-bullet pitch, 3-min video script),
+  scripts/demo_flow.md, screenshots from the live site, docs/cover.png. 74 tests passing.
+  claude.ai custom connector to the live /mcp verified by the author.
+
 ## Next
+- User: record the 3-minute video (docs/submission.md), submit on lablab before Sat 4 PM Cairo.
 - Wellknown: official site not found; need the real URL from the organisers.
-- M5: README, architecture diagram, judges Q&A, demo script, screenshots.
+- M6 (optional): Claude Code session-log importer, local embeddings, weekly digest.
 
 ## Hackathon constraints (Agent Stack 48, track: Tools & Toolkits for AI Agents)
 - **Internal deadline: Sat Dec 13, 4 PM Cairo** (site says 5 PM / 6 PM in different places).
@@ -35,7 +43,7 @@
 - No secrets in git (.env ignored, .env.example shipped). Nothing that games the community vote.
 
 ## Blockers / open questions
-- Wellknown prize requirements still unknown; research their docs at M4.
+- Wellknown prize requirements still unknown (site not found online).
 
 ## Notes
 - mcp SDK 2.x: `FastMCP` was renamed to `MCPServer` (`from mcp.server import MCPServer`).
