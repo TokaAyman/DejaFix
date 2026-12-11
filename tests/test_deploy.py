@@ -83,6 +83,14 @@ def test_max_fixes_cap(store: Store, monkeypatch: pytest.MonkeyPatch) -> None:
         store.save_fix("p", "a third brand new problem", fix="c")
 
 
+def test_railway_domain_is_allowed_and_public(monkeypatch: pytest.MonkeyPatch, store: Store) -> None:
+    monkeypatch.setenv("RAILWAY_PUBLIC_DOMAIN", "dejafix-production.up.railway.app")
+    assert config.allowed_hosts() == ["dejafix-production.up.railway.app"]
+    assert config.public_url() == "https://dejafix-production.up.railway.app"
+    with TestClient(create_app(store), base_url="https://dejafix-production.up.railway.app") as c:
+        assert c.post("/mcp", json=INIT, headers=MCP_HEADERS).status_code == 200
+
+
 def test_render_hostname_is_allowed(monkeypatch: pytest.MonkeyPatch, store: Store) -> None:
     monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "dejafix.onrender.com")
     assert config.allowed_hosts() == ["dejafix.onrender.com"]

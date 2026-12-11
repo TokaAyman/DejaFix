@@ -34,16 +34,19 @@ def seed_on_start() -> bool:
 def allowed_hosts() -> list[str]:
     raw = os.environ.get("DEJAFIX_ALLOWED_HOSTS", "")
     hosts = [h.strip() for h in raw.split(",") if h.strip()]
-    # Render injects the service's public hostname; accept it automatically.
-    render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
-    if render_host and render_host not in hosts and hosts != ["*"]:
-        hosts.append(render_host)
+    # Hosts inject the service's public hostname; accept it automatically.
+    for var in ("RENDER_EXTERNAL_HOSTNAME", "RAILWAY_PUBLIC_DOMAIN"):
+        platform_host = os.environ.get(var, "").strip()
+        if platform_host and platform_host not in hosts and hosts != ["*"]:
+            hosts.append(platform_host)
     return hosts
 
 
 def public_url() -> str | None:
     """Public base URL (no trailing slash) for discovery documents, if known."""
     url = os.environ.get("DEJAFIX_PUBLIC_URL") or os.environ.get("RENDER_EXTERNAL_URL") or ""
+    if not url and os.environ.get("RAILWAY_PUBLIC_DOMAIN"):
+        url = f"https://{os.environ['RAILWAY_PUBLIC_DOMAIN']}"
     return url.rstrip("/") or None
 
 
