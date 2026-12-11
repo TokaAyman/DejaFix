@@ -75,7 +75,8 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
 
 - **Measured time saved**: `search_past_errors` starts a clock and `save_fix` stops it, so DejaFix
   records how long the first fix took and how long each reuse took (or the AI passes `minutes_spent`).
-  The dashboard shows "first fix 45 min, with DejaFix 3 min"; unmeasured repeats count as a stated 15 min.
+  Unmeasured repeats count as a stated 15 min. The timings in the demo (e.g. "first fix 45 min, with
+  DejaFix 3 min") are fictional examples, like the rest of the demo data.
 - **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
   tool (`get_weekly_digest`), API, CLI and a dashboard card with *Copy as Markdown* for standups.
 - **Starts full, not empty**: `dejafix import-claude` scans your local Claude Code session logs for

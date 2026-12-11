@@ -17,7 +17,7 @@
 
 | # | Do | Expect |
 |---|---|---|
-| 1 | Show the dashboard top tiles | 18 fixes, 6 projects, **17 repeats caught, ≈ 6.2 h saved** (point at "measured on 11 of 17 repeats") |
+| 1 | Show the dashboard top tiles | 18 fixes, 6 projects, **17 repeats caught, ≈ 6.2 h saved** (say these are example numbers: the demo data and its timings are fictional) |
 | 2 | Point at **Repeat offenders** | `git@gitlab.com: Permission denied (publickey)` **4×** across shop-api → ml-notebook → chat-bot → portfolio-site |
 | 3 | In Claude (in `new-landing-page/`), paste: *"git push fails: `git@gitlab.com: Permission denied (publickey). fatal: Could not read from remote repository.`"* | Claude calls **`search_past_errors`** by itself and answers with the ssh-agent fix + commands, citing **shop-api** |
 | 4 | Say: *"that worked, thanks"* | Claude calls **`save_fix`** (project `new-landing-page`) and **`mark_fix_result`** |
