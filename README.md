@@ -65,6 +65,11 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
 - **Measured time saved**: `search_past_errors` starts a clock and `save_fix` stops it, so DejaFix
   records how long the first fix took and how long each reuse took (or the AI passes `minutes_spent`).
   The dashboard shows "first fix 45 min, with DejaFix 3 min" per error.
+- **Optional semantic search** (`DEJAFIX_EMBEDDINGS=local`, `pip install -e ".[embeddings]"`): a small
+  local embedding model (fastembed `bge-small-en-v1.5`, or sentence-transformers) finds fixes described in
+  different words, fused with keyword ranking by Reciprocal Rank Fusion. On 5 plain-English questions over
+  the demo data the right fix ranked first 5/5 vs 4/5 keyword-only (small sample). Off by default; falls
+  back to full-text search if the library is missing. Runs locally, not on the free demo host.
 - **Team mode**: give each teammate a named token (`DEJAFIX_TEAM_TOKENS`); every fix records who saved it,
   so the team sees "already solved by Sam last month" instead of re-debugging.
 - **Local ↔ cloud sync**: `dejafix --api <server> sync` pushes your local memory to a DejaFix server and
@@ -264,6 +269,7 @@ Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category
 | Variable | Default | Purpose |
 |---|---|---|
 | `DEJAFIX_DB` | `~/.dejafix/dejafix.db` | SQLite file (home folder so every project shares one memory) |
+| `DEJAFIX_EMBEDDINGS` | unset | `local` turns on optional semantic search (needs the `embeddings` extra) |
 | `DEJAFIX_MINUTES_PER_REPEAT` | `15` | Assumption behind "estimated time saved" |
 | `DEJAFIX_API_TOKEN` | unset | If set, writes and `/mcp` require `Authorization: Bearer <token>` |
 | `DEJAFIX_ALLOWED_HOSTS` | unset | Extra public hostnames for `/mcp` (Render/Railway hosts are detected automatically) |
@@ -288,8 +294,8 @@ safety) · pytest · Docker · Render.
   15 minutes (configurable). The dashboard says how many repeats were measured.
 - **Capture depends on the assistant following instructions.** Server instructions + `CLAUDE.md` + the
   optional hook make it reliable in practice, but an assistant can still skip a save.
-- **Fuzzy matching is lexical**, not semantic: two errors worded completely differently but with the same
-  cause will not be merged. Thresholds were measured on ~35 realistic errors, not a large benchmark.
+- **Repeat detection is lexical**: two errors worded completely differently but with the same cause are
+  not merged as repeats (optional semantic search helps *finding* them, not deduplicating them). Thresholds were measured on ~35 realistic errors, not a large benchmark.
 - **The public demo is shared and temporary**: free hosting wipes the disk on restart, and the demo
   re-seeds fictional data. For private use run it locally, or deploy with `DEJAFIX_API_TOKEN` and a
   persistent disk.
@@ -303,7 +309,6 @@ safety) · pytest · Docker · Render.
 
 ## Future work
 
-- Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
 - Team mode, next steps: project-level permissions and per-user dashboards.
 - Publish to the official MCP Registry.
 

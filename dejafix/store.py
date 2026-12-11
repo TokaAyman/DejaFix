@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import re
@@ -11,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
-from . import config
+from . import config, semantic
 from .categorize import CATEGORIES, categorize
 from .db import connect, init_db
 from .fingerprint import fingerprint, is_same_error, query_matches_error
@@ -34,6 +35,9 @@ log = logging.getLogger("dejafix.store")
 
 MAX_FIELD_CHARS = 20_000
 MAX_MEASURED_MINUTES = 180  # a search older than this is not the same debugging session
+RRF_K = 10                     # reciprocal rank fusion constant (small corpus: keep ranks influential)
+SEMANTIC_ONLY_TOP = 3          # a fix found only by meaning must be in the top 3 by similarity
+SEMANTIC_RELATIVE_FLOOR = 0.8  # ...and within 80% of the best similarity
 
 _STOPWORDS = frozenset(
     "a an and are as at be but by for from has have i in is it its of on or that the this to was "
@@ -69,9 +73,76 @@ def _row_to_fix(row: sqlite3.Row) -> Fix:
 
 
 class Store:
-    def __init__(self, path: Path | str | None = None) -> None:
+    def __init__(self, path: Path | str | None = None,
+                 embedder: tuple[str, semantic.Embedder] | None | str = "auto") -> None:
         self.path = Path(path) if path else config.db_path()
         init_db(self.path)
+        self._embedder = embedder  # "auto" = decide from DEJAFIX_EMBEDDINGS on first use
+
+    @property
+    def embedder(self) -> tuple[str, semantic.Embedder] | None:
+        if self._embedder == "auto":
+            self._embedder = semantic.get_embedder()
+        return self._embedder  # type: ignore[return-value]
+
+    def _ensure_embeddings(self, conn: sqlite3.Connection) -> None:
+        """Embed fixes that have no vector yet (or whose text changed). Lazy, batched."""
+        model, embed = self.embedder  # type: ignore[misc]
+        rows = conn.execute(
+            "SELECT f.id, f.error_message, f.cause, f.tags, e.text_hash, e.model FROM fixes f "
+            "LEFT JOIN embeddings e ON e.fix_id = f.id").fetchall()
+        todo = []
+        for r in rows:
+            text = semantic.fix_text(r["error_message"], r["cause"], r["tags"])
+            h = hashlib.sha256(text.encode()).hexdigest()[:16]
+            if r["text_hash"] != h or r["model"] != model:
+                todo.append((r["id"], text, h))
+        for i in range(0, len(todo), 64):
+            batch = todo[i:i + 64]
+            vectors = embed([t for _, t, _ in batch])
+            conn.executemany(
+                "INSERT OR REPLACE INTO embeddings (fix_id, model, text_hash, vector) VALUES (?, ?, ?, ?)",
+                [(fid, model, h, semantic.pack(v)) for (fid, _, h), v in zip(batch, vectors)])
+
+    def _semantic_ranking(self, conn: sqlite3.Connection, query: str, where_extra: str,
+                          params: list[object]) -> list[tuple[sqlite3.Row, float]]:
+        """Fixes ordered by embedding similarity to the query (best first)."""
+        try:
+            self._ensure_embeddings(conn)
+            model, embed = self.embedder  # type: ignore[misc]
+            qv = embed([semantic.fix_text(query, "")])[0]
+            rows = conn.execute(
+                f"SELECT f.*, e.vector FROM fixes f JOIN embeddings e ON e.fix_id = f.id "
+                f"WHERE e.model = ?{where_extra}", [model, *params]).fetchall()
+        except Exception as e:  # noqa: BLE001 - semantic search must never break search
+            log.warning("semantic search skipped: %s", e)
+            return []
+        scored = [(r, semantic.cosine(qv, semantic.unpack(r["vector"]))) for r in rows]
+        return sorted(scored, key=lambda x: x[1], reverse=True)
+
+    def _fuse(self, hits: dict[int, SearchHit], sem: list[tuple[sqlite3.Row, float]]) -> None:
+        """Hybrid ranking with Reciprocal Rank Fusion (scale-free: BM25 and cosine are not comparable).
+
+        Exact / same-error matches keep their fixed top scores. Keyword hits are re-ranked by
+        combining their keyword rank with their meaning rank. A fix found only by meaning is added
+        if it is in the top SEMANTIC_ONLY_TOP and reasonably close to the best similarity.
+        """
+        if not sem:
+            return
+        text = sorted((h for h in hits.values() if h.match == "text"), key=lambda h: h.score, reverse=True)
+        text_rank = {h.fix.id: i for i, h in enumerate(text)}
+        sem_rank = {r["id"]: i for i, (r, _) in enumerate(sem)}
+        best = sem[0][1]
+
+        def rrf(fid: int) -> float:
+            s = 1 / (RRF_K + sem_rank[fid]) if fid in sem_rank else 0.0
+            return s + (1 / (RRF_K + text_rank[fid]) if fid in text_rank else 0.0)
+
+        for h in text:
+            h.score = round(100 * rrf(h.fix.id), 4)
+        for i, (r, sim) in enumerate(sem[:SEMANTIC_ONLY_TOP]):
+            if r["id"] not in hits and sim >= SEMANTIC_RELATIVE_FLOOR * best and sim > 0:
+                hits[r["id"]] = SearchHit(fix=_row_to_fix(r), score=round(100 * rrf(r["id"]), 4), match="semantic")
 
     # ------------------------------------------------------------------ write
 
@@ -368,6 +439,9 @@ class Store:
                     frequency = 1 + 0.15 * math.log(max(1, r["times_seen"]))
                     hits[r["id"]] = SearchHit(fix=_row_to_fix(r), score=round(relevance * feedback * frequency, 4),
                                               match="text")
+
+            if self.embedder is not None:  # optional: same meaning, different words
+                self._fuse(hits, self._semantic_ranking(conn, clean_query, where_extra, params))
 
             ranked = sorted(hits.values(), key=lambda h: h.score, reverse=True)[:limit]
             projects = self._projects_for(conn, [h.fix.id for h in ranked])

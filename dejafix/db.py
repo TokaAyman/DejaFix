@@ -77,6 +77,14 @@ CREATE TABLE IF NOT EXISTS searches (
     occurrence_id INTEGER               -- set once a save_fix consumed this search
 );
 CREATE INDEX IF NOT EXISTS idx_searches_time ON searches(searched_at);
+
+-- Optional semantic search: one vector per fix (DEJAFIX_EMBEDDINGS=local).
+CREATE TABLE IF NOT EXISTS embeddings (
+    fix_id    INTEGER PRIMARY KEY REFERENCES fixes(id) ON DELETE CASCADE,
+    model     TEXT NOT NULL,
+    text_hash TEXT NOT NULL,
+    vector    BLOB NOT NULL
+);
 """
 
 # Columns added after the first release: (table, column, definition). Applied to old databases.
