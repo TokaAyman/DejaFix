@@ -5,6 +5,12 @@
 <p align="center"><b>Give your AI coding assistant a memory of every error you have already fixed,<br>so you never solve the same problem twice.</b></p>
 
 <p align="center">
+  <a href="https://wellknown.network/agents/dejafix"><img src="https://wellknown.network/agents/dejafix/badge.svg" alt="Wellknown: live"></a>
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
+  <img src="https://img.shields.io/badge/tests-77%20passing-brightgreen" alt="77 tests passing">
+</p>
+
+<p align="center">
   <a href="https://dejafix.onrender.com"><b>Live demo</b></a> ·
   <a href="https://dejafix.onrender.com/mcp/server-card">MCP server card</a> ·
   <a href="#connect-your-ai">Connect your AI</a> ·
@@ -60,7 +66,7 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   weekly activity, repeat offenders, project timeline, search with highlighted matches, dark mode, mobile.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
   container (62 MB RAM). Publishes an **MCP Server Card** (SEP-2127) for registries.
-- **74 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
+- **77 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
   client, every API route, deployment config, the hook.
 
 ## Architecture
