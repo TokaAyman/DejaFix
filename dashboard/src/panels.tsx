@@ -334,7 +334,12 @@ export function FixDrawer({ id, onClose, onChanged }: { id: number | null; onClo
                     </pre>
                   </Section>
                 )}
-                <Section title="Did it work?">
+                <Section title="Did reusing this fix work?">
+                  <p className="mb-2 text-[12px] text-muted">
+                    {f.worked_count + f.failed_count === 0
+                      ? 'No feedback yet. These counters go up when the fix is reused and someone (you or your AI assistant) reports the result.'
+                      : `Reused and reported ${f.worked_count + f.failed_count} time${f.worked_count + f.failed_count === 1 ? '' : 's'}.`}
+                  </p>
                   <div className="flex flex-wrap items-center gap-2">
                     <button disabled={busy} onClick={() => mark(true)}
                             className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-ink hover:border-good disabled:opacity-50">
