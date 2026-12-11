@@ -106,14 +106,6 @@ export const api = {
   search: (q: string, project?: string, category?: string) =>
     get<SearchHit[]>('/api/search', { q, project, category, limit: 20 }),
   fix: (id: number) => get<FixDetail>(`/api/fixes/${id}`),
+  // Read-only by design: fix feedback is recorded by the AI via the mark_fix_result MCP tool.
   events: (after: number) => get<TimelineEvent[]>('/api/events', { after }),
-  markResult: async (id: number, worked: boolean): Promise<Fix> => {
-    const res = await fetch(`/api/fixes/${id}/result`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ worked }),
-    })
-    if (!res.ok) throw new Error(`${res.status} ${res.statusText}`)
-    return res.json() as Promise<Fix>
-  },
 }

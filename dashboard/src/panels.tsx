@@ -275,10 +275,8 @@ function Section({ title, children, action }: { title: string; children: ReactNo
   )
 }
 
-export function FixDrawer({ id, onClose, onChanged }: { id: number | null; onClose: () => void; onChanged: () => void }) {
+export function FixDrawer({ id, onClose }: { id: number | null; onClose: () => void }) {
   const detail = useAsync<FixDetail | null>(() => (id ? api.fix(id) : Promise.resolve(null)), [id])
-  const [busy, setBusy] = useState(false)
-
   useEffect(() => {
     if (!id) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
@@ -288,11 +286,6 @@ export function FixDrawer({ id, onClose, onChanged }: { id: number | null; onClo
 
   if (!id) return null
   const f = detail.data
-
-  const mark = async (worked: boolean) => {
-    setBusy(true)
-    try { await api.markResult(id, worked); detail.reload(); onChanged() } finally { setBusy(false) }
-  }
 
   return (
     <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label="Fix detail">
@@ -334,23 +327,20 @@ export function FixDrawer({ id, onClose, onChanged }: { id: number | null; onClo
                     </pre>
                   </Section>
                 )}
-                <Section title="Did reusing this fix work?">
-                  <p className="mb-2 text-[12px] text-muted">
-                    {f.worked_count + f.failed_count === 0
-                      ? 'No feedback yet. These counters go up when the fix is reused and someone (you or your AI assistant) reports the result.'
-                      : `Reused and reported ${f.worked_count + f.failed_count} time${f.worked_count + f.failed_count === 1 ? '' : 's'}.`}
+                <Section title="When reused">
+                  {f.worked_count + f.failed_count === 0 ? (
+                    <p className="text-[13px] text-muted">
+                      No reuse reports yet. After your AI assistant reuses this fix, it reports whether it worked.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+                      <span className="font-medium text-good">✓ Worked {f.worked_count}×</span>
+                      <span className={`font-medium ${f.failed_count ? 'text-bad' : 'text-muted'}`}>✗ Failed {f.failed_count}×</span>
+                    </div>
+                  )}
+                  <p className="mt-1.5 text-[12px] text-muted">
+                    Reported automatically by the AI via <code className="font-mono">mark_fix_result</code>. Failed fixes rank lower in search.
                   </p>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button disabled={busy} onClick={() => mark(true)}
-                            className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-ink hover:border-good disabled:opacity-50">
-                      ✓ Worked <span className="text-muted">({f.worked_count})</span>
-                    </button>
-                    <button disabled={busy} onClick={() => mark(false)}
-                            className="rounded-lg border border-line px-3 py-1.5 text-[13px] font-medium text-ink hover:border-bad disabled:opacity-50">
-                      ✗ Didn’t work <span className="text-muted">({f.failed_count})</span>
-                    </button>
-                    <span className="text-[12px] text-muted">Failed fixes rank lower in search.</span>
-                  </div>
                 </Section>
                 <Section title={`Seen ${f.times_seen} time${f.times_seen === 1 ? '' : 's'}`}>
                   <ol className="relative ml-1.5 border-l border-line">

@@ -158,7 +158,7 @@ export default function App() {
       </main>
 
       {toast && <Toast event={toast} onClose={closeToast} onOpen={() => { setSelected(toast.fix_id); setToast(null) }} />}
-      <FixDrawer id={selected} onClose={closeDrawer} onChanged={refreshAll} />
+      <FixDrawer id={selected} onClose={closeDrawer} />
     </div>
   )
 }
