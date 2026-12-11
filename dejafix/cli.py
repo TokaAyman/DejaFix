@@ -1,0 +1,226 @@
+"""`dejafix` command-line tool for manual use and seeding.
+
+    dejafix add                       # interactive prompts
+    dejafix add -p shop-api -e "..." -f "..."
+    dejafix search "permission denied publickey"
+    dejafix import fixes.json
+    dejafix seed --reset              # demo data
+    dejafix serve --port 8000         # API + dashboard + /mcp
+Add `--api https://your-host` to talk to a remote DejaFix instead of the local DB.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from . import config
+
+
+def _http(api: str, method: str, path: str, body: Any = None) -> Any:
+    req = urllib.request.Request(
+        api.rstrip("/") + path, method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Content-Type": "application/json", "User-Agent": "dejafix-cli"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read() or b"null")
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"API error {e.code}: {e.read().decode(errors='replace')[:300]}") from e
+    except urllib.error.URLError as e:
+        raise SystemExit(f"Cannot reach {api}: {e.reason}") from e
+
+
+def _ask(label: str, required: bool = True, multiline: bool = False) -> str:
+    if multiline:
+        print(f"{label} (finish with an empty line):")
+        lines: list[str] = []
+        while (line := input()) != "":
+            lines.append(line)
+        value = "\n".join(lines)
+    else:
+        value = input(f"{label}: ").strip()
+    if required and not value:
+        raise SystemExit(f"{label} is required")
+    return value
+
+
+def _save(args: argparse.Namespace, payload: dict[str, Any]) -> dict[str, Any]:
+    if args.api:
+        return _http(args.api, "POST", "/api/fixes", payload)
+    from .store import Store
+    return Store().save_fix(**{**payload, "tool_context": payload.get("tool_context") or "cli"}).model_dump()
+
+
+def cmd_add(args: argparse.Namespace) -> None:
+    payload = {
+        "project": args.project or _ask("Project"),
+        "error_message": args.error or _ask("Error message", multiline=True),
+        "cause": args.cause if args.cause is not None else _ask("Cause", required=False),
+        "fix": args.fix or _ask("Fix"),
+        "commands": args.commands,
+        "tags": args.tags,
+        "category": args.category,
+    }
+    r = _save(args, payload)
+    print(r["message"])
+
+
+def cmd_search(args: argparse.Namespace) -> None:
+    if args.api:
+        qs = urllib.parse.urlencode({k: v for k, v in
+                                     {"q": args.query, "project": args.project, "limit": args.limit}.items() if v})
+        hits = _http(args.api, "GET", f"/api/search?{qs}")
+    else:
+        from .store import Store
+        hits = [h.model_dump() for h in Store().search(args.query, project=args.project, limit=args.limit)]
+    if args.json:
+        print(json.dumps(hits, indent=2))
+        return
+    if not hits:
+        print("No past fixes found.")
+        return
+    for h in hits:
+        f = h["fix"]
+        print(f"#{f['id']}  [{h['match']}] {f['category']}  seen {f['times_seen']}x  "
+              f"in {', '.join(h.get('projects') or [f['project']])}  last {f['last_seen_at'][:10]}")
+        print(f"   error: {f['error_message'].splitlines()[0][:110]}")
+        if f["cause"]:
+            print(f"   cause: {f['cause'][:110]}")
+        print(f"   fix:   {f['fix'][:200]}")
+        if f.get("commands"):
+            for line in f["commands"].splitlines():
+                print(f"     $ {line}")
+        print()
+
+
+def _load_import(path: Path) -> list[dict[str, Any]]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("fixes", [])
+    if not isinstance(data, list):
+        raise SystemExit("Import file must be a JSON list of fixes (or {\"fixes\": [...]})")
+    out = []
+    for i, item in enumerate(data):
+        try:
+            out.append({
+                "project": item["project"],
+                "error_message": item.get("error_message") or item["error"],
+                "fix": item["fix"],
+                "cause": item.get("cause", ""),
+                "commands": item.get("commands"),
+                "tags": item.get("tags"),
+                "category": item.get("category"),
+                "tool_context": item.get("tool_context") or "import",
+                "seen_at": item.get("seen_at") or item.get("created_at"),
+            })
+        except KeyError as e:
+            raise SystemExit(f"Item {i}: missing field {e}") from e
+    return sorted(out, key=lambda x: x["seen_at"] or "")
+
+
+def cmd_import(args: argparse.Namespace) -> None:
+    items = _load_import(Path(args.file))
+    new = repeats = 0
+    for item in items:
+        r = _save(args, item)
+        new += r["is_new"]
+        repeats += not r["is_new"]
+    print(f"Imported {len(items)} entries: {new} new fixes, {repeats} repeats.")
+
+
+def cmd_export(args: argparse.Namespace) -> None:
+    from .store import Store
+    store = Store()
+    rows = []
+    for ev in sorted(store.timeline(limit=100000), key=lambda e: e.occurrence_id):
+        f = store.get_fix(ev.fix_id)
+        rows.append({"project": ev.project, "error_message": f.error_message, "cause": f.cause, "fix": f.fix,
+                     "commands": f.commands, "tags": f.tags, "category": f.category, "seen_at": ev.seen_at})
+    print(json.dumps(rows, indent=2))
+
+
+def cmd_seed(args: argparse.Namespace) -> None:
+    from .demo import seed
+    from .store import Store
+    store = Store()
+    if store.count() and not args.reset:
+        raise SystemExit(f"{store.path} already has data. Use --reset to replace it with demo data.")
+    n = seed(store, reset=args.reset)
+    print(f"Seeded {n} demo entries into {store.path}")
+
+
+def cmd_stats(args: argparse.Namespace) -> None:
+    if args.api:
+        s = _http(args.api, "GET", "/api/stats")
+    else:
+        from .store import Store
+        s = Store().stats().model_dump()
+    print(f"fixes: {s['total_fixes']}  projects: {s['total_projects']}  repeats caught: {s['repeats_caught']}  "
+          f"time saved: ~{s['time_saved_minutes']} min ({s['minutes_per_repeat']} min/repeat assumed)")
+
+
+def cmd_serve(args: argparse.Namespace) -> None:
+    import uvicorn
+    uvicorn.run("dejafix.api:app", host=args.host, port=args.port, reload=args.reload)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="dejafix", description="Memory of every error you have already fixed.")
+    p.add_argument("--api", help="Use a remote DejaFix server (e.g. https://dejafix.onrender.com)")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    a = sub.add_parser("add", help="Save a fix (prompts for missing fields)")
+    a.add_argument("-p", "--project")
+    a.add_argument("-e", "--error")
+    a.add_argument("-c", "--cause")
+    a.add_argument("-f", "--fix")
+    a.add_argument("--commands")
+    a.add_argument("-t", "--tags", help="comma separated")
+    a.add_argument("--category")
+    a.set_defaults(func=cmd_add)
+
+    s = sub.add_parser("search", help="Search past fixes")
+    s.add_argument("query")
+    s.add_argument("-p", "--project")
+    s.add_argument("-n", "--limit", type=int, default=5)
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(func=cmd_search)
+
+    i = sub.add_parser("import", help="Import fixes from a JSON file")
+    i.add_argument("file")
+    i.set_defaults(func=cmd_import)
+
+    sub.add_parser("export", help="Print all history as importable JSON").set_defaults(func=cmd_export)
+
+    sd = sub.add_parser("seed", help="Fill the DB with demo data")
+    sd.add_argument("--reset", action="store_true", help="Delete existing data first")
+    sd.set_defaults(func=cmd_seed)
+
+    sub.add_parser("stats", help="Show totals").set_defaults(func=cmd_stats)
+
+    sv = sub.add_parser("serve", help="Run API + dashboard + MCP-over-HTTP")
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--reload", action="store_true")
+    sv.set_defaults(func=cmd_serve)
+    return p
+
+
+def main(argv: list[str] | None = None) -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles
+    args = build_parser().parse_args(argv)
+    _ = config  # env is read lazily by Store
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

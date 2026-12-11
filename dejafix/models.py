@@ -52,7 +52,9 @@ class SaveResult(BaseModel):
 class SearchHit(BaseModel):
     fix: Fix
     score: float
-    match: Literal["exact", "text", "semantic"]
+    match: Literal["exact", "near", "text", "semantic"] = Field(
+        description="exact = same fingerprint, near = same error with small differences, "
+                    "text = keyword relevance, semantic = embedding similarity.")
     projects: list[str] = []
 
 

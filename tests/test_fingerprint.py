@@ -55,3 +55,12 @@ def test_categorize() -> None:
     assert categorize("KeyError: 'DATABASE_URL' environment variable not set") == "config"
     assert categorize("HTTP 401 Unauthorized") == "auth"
     assert categorize("something odd happened") == "other"
+    # Regressions found on the demo data:
+    assert categorize("Access to fetch at 'http://x' from origin 'http://y' has been blocked by CORS policy") == "network"
+    assert categorize("TypeError: Cannot read properties of undefined (reading 'map')",
+                      cause="component rendered before the fetch resolved") == "runtime"
+    assert categorize("ERROR: failed to solve: failed to compute cache key") == "build"
+    assert categorize("pip SSLError: CERTIFICATE_VERIFY_FAILED") == "network"
+    assert categorize("'claude' is not recognized as an internal or external command") == "config"
+    assert categorize("To gitlab.com:a/b.git\n ! [rejected] main -> main (fetch first)") == "git"
+    assert categorize("weird failure", cause="the .env file was missing") == "config"

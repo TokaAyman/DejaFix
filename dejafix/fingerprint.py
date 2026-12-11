@@ -17,6 +17,8 @@ _SUBS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\b([a-z][a-z0-9+.\-]*://)(?:[^/\s@]+@)?([^/\s:]+)(?::\d+)?[^\s'\"]*"), r"\1\2/<path>"),
     # scp-style git remotes: git@gitlab.com:owner/repo.git
     (re.compile(r"\b[\w.\-]+@([\w.\-]+\.[a-z]{2,}):[\w.\-/~]+"), r"<user>@\1:<repo>"),
+    # host:owner/repo without a user (e.g. "To gitlab.com:acme/chat-bot.git")
+    (re.compile(r"\b((?:[\w\-]+\.)+[a-z]{2,}):[\w.\-~]+/[\w.\-/]+"), r"\1:<repo>"),
     # Plain user@host
     (re.compile(r"\b[\w.\-]+@([\w\-]+(?:\.[\w\-]+)+)"), r"<user>@\1"),
     # UUIDs
@@ -55,3 +57,35 @@ def normalize_error(text: str) -> str:
 def fingerprint(text: str) -> str:
     """Stable 16-hex-char fingerprint of an error message."""
     return hashlib.sha256(normalize_error(text).encode("utf-8")).hexdigest()[:16]
+
+
+_TOKEN = re.compile(r"[a-z_][a-z0-9_\-]{2,}|<[a-z]+>")
+
+# Thresholds measured on the demo corpus: true repeats score >= 0.95 overlap / >= 0.5
+# Jaccard; the closest *different* pair (two tracebacks for different missing modules)
+# scores 0.77 overlap. See tests/test_fingerprint.py.
+NEAR_OVERLAP = 0.95
+NEAR_JACCARD = 0.5
+STRONG_JACCARD = 0.85  # same length, one or two identifiers differ (e.g. container names)
+MIN_TOKENS = 4
+
+
+def error_tokens(text: str) -> set[str]:
+    return set(_TOKEN.findall(normalize_error(text)))
+
+
+def is_same_error(a: str, b: str) -> bool:
+    """Fuzzy repeat detection for when exact fingerprints differ.
+
+    Catches the same error with an extra/missing trailing line, or a different
+    container/package name. Uses the overlap coefficient (handles one message
+    being a shorter excerpt of the other) guarded by Jaccard (stops short generic
+    messages from matching everything).
+    """
+    ta, tb = error_tokens(a), error_tokens(b)
+    if min(len(ta), len(tb)) < MIN_TOKENS:
+        return False
+    inter = len(ta & tb)
+    overlap = inter / min(len(ta), len(tb))
+    jaccard = inter / len(ta | tb)
+    return (overlap >= NEAR_OVERLAP and jaccard >= NEAR_JACCARD) or jaccard >= STRONG_JACCARD

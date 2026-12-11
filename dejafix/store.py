@@ -13,7 +13,7 @@ from typing import Iterable
 from . import config
 from .categorize import CATEGORIES, categorize
 from .db import connect, init_db
-from .fingerprint import fingerprint
+from .fingerprint import fingerprint, is_same_error
 from .models import (
     CategoryCount,
     Fix,
@@ -112,7 +112,7 @@ class Store:
         fp = fingerprint(err)
         cat = (category or "").strip().lower()
         if cat not in CATEGORIES:
-            cat = categorize(f"{err}\n{fields['cause']}")
+            cat = categorize(err, fields["cause"] or "")
         tag_list = _parse_tags(tags)
         when = seen_at or utcnow()
         client = tool_context or config.default_client()
@@ -120,7 +120,7 @@ class Store:
         with connect(self.path) as conn:
             existing = conn.execute(
                 "SELECT * FROM fixes WHERE error_fingerprint = ?", (fp,)
-            ).fetchone()
+            ).fetchone() or self._find_near(conn, err)
             if existing is None:
                 cur = conn.execute(
                     """INSERT INTO fixes (project, error_message, error_fingerprint, category, cause,
@@ -176,6 +176,18 @@ class Store:
         log.info("mark_fix_result id=%s worked=%s", fix_id, worked)
         return _row_to_fix(row)
 
+    def reset(self) -> None:
+        """Delete all history (used by the demo seeder)."""
+        with connect(self.path) as conn:
+            conn.execute("DELETE FROM occurrences")
+            conn.execute("DELETE FROM fixes")
+            conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('fixes', 'occurrences')")
+        log.info("reset database %s", self.path)
+
+    def count(self) -> int:
+        with connect(self.path) as conn:
+            return int(conn.execute("SELECT COUNT(*) FROM fixes").fetchone()[0])
+
     # ------------------------------------------------------------------- read
 
     def get_fix(self, fix_id: int) -> FixDetail:
@@ -189,6 +201,29 @@ class Store:
         occurrences = [Occurrence(**dict(o)) for o in occ]
         projects = list(dict.fromkeys(o.project for o in occurrences))
         return FixDetail(**_row_to_fix(row).model_dump(), occurrences=occurrences, projects=projects)
+
+    @staticmethod
+    def _fts_query(text: str) -> str | None:
+        tokens = [t for t in dict.fromkeys(re.findall(r"[a-z][a-z0-9_]+", text.lower()))
+                  if t not in _STOPWORDS][:32]
+        return " OR ".join(f'"{t}"' for t in tokens) or None
+
+    def _near_candidates(self, conn: sqlite3.Connection, err: str, where_extra: str = "",
+                         params: list[object] | None = None) -> list[sqlite3.Row]:
+        """Fixes whose error text is a near-duplicate of `err` (see fingerprint.is_same_error)."""
+        q = self._fts_query(err)
+        if not q:
+            return []
+        rows = conn.execute(
+            f"""SELECT f.* FROM fixes_fts JOIN fixes f ON f.id = fixes_fts.rowid
+                WHERE fixes_fts MATCH ?{where_extra} ORDER BY bm25(fixes_fts, 10.0, 0, 0, 0, 0) LIMIT 10""",
+            [f"error_message : ({q})", *(params or [])],
+        ).fetchall()
+        return [r for r in rows if is_same_error(err, r["error_message"])]
+
+    def _find_near(self, conn: sqlite3.Connection, err: str) -> sqlite3.Row | None:
+        found = self._near_candidates(conn, err)
+        return found[0] if found else None
 
     def _projects_for(self, conn: sqlite3.Connection, ids: list[int]) -> dict[int, list[str]]:
         if not ids:
@@ -213,8 +248,7 @@ class Store:
             return []
         clean_query, _ = redact_with_count(query)
         fp = fingerprint(clean_query)
-        tokens = [t for t in dict.fromkeys(re.findall(r"[a-z][a-z0-9_]+", clean_query.lower()))
-                  if t not in _STOPWORDS][:32]
+        match_expr = self._fts_query(clean_query)
 
         filters, params = [], []
         if project:
@@ -232,9 +266,11 @@ class Store:
             ).fetchone()
             if exact:
                 hits[exact["id"]] = SearchHit(fix=_row_to_fix(exact), score=1000.0, match="exact")
+            for near in self._near_candidates(conn, clean_query, where_extra, params):
+                if near["id"] not in hits:
+                    hits[near["id"]] = SearchHit(fix=_row_to_fix(near), score=900.0, match="near")
 
-            if tokens:
-                match_expr = " OR ".join(f'"{t}"' for t in tokens)
+            if match_expr:
                 rows = conn.execute(
                     f"""SELECT f.*, bm25(fixes_fts, 10.0, 3.0, 2.0, 4.0, 1.0) AS rank
                         FROM fixes_fts JOIN fixes f ON f.id = fixes_fts.rowid
