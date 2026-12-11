@@ -27,6 +27,7 @@ export interface Occurrence {
   seen_at: string
   tool_context: string | null
   minutes_to_fix: number | null
+  saved_by: string | null
 }
 
 export interface FixDetail extends Fix {
@@ -61,6 +62,7 @@ export interface TimelineEvent {
   cause: string
   fix: string
   times_seen: number
+  saved_by: string | null
 }
 
 export interface RepeatOffender {

@@ -17,7 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
-from . import __version__
+from . import __version__, config
 from .digest import build_digest
 from .models import Digest, Fix, ProjectSummary, RepeatOffender, SaveResult, SearchResult, TimelineEvent
 from .store import NotFoundError, Store
@@ -54,6 +54,20 @@ def _client_name(ctx: Context | None) -> str | None:
         return getattr(info, "name", None)
     except Exception:  # noqa: BLE001 - purely informational
         return None
+
+
+def _user_name(ctx: Context | None) -> str | None:
+    """Team mode: the name behind the bearer token of this MCP request (HTTP only)."""
+    if ctx is None:
+        return None
+    try:
+        headers = ctx.headers or {}
+        auth = headers.get("authorization") or headers.get("Authorization") or ""
+        if auth.startswith("Bearer "):
+            return config.accepted_tokens().get(auth[7:])
+    except Exception:  # noqa: BLE001 - attribution is best-effort
+        return None
+    return None
 
 
 def _summarize(hits: list[Any], query: str) -> str:
@@ -118,7 +132,8 @@ def build_server(store: Store | None = None) -> MCPServer:
         try:
             return st().save_fix(project=project, error_message=error_message, cause=cause, fix=fix,
                                  commands=commands, tags=tags, category=category,
-                                 tool_context=_client_name(ctx), minutes_spent=minutes_spent)
+                                 tool_context=_client_name(ctx), minutes_spent=minutes_spent,
+                                 saved_by=_user_name(ctx))
         except ValueError as e:
             raise ToolError(str(e)) from e
 

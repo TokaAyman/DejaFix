@@ -93,6 +93,7 @@ export function LiveFeed({ events, freshIds, onSelect }: {
             <div className="mt-0.5 truncate font-mono text-[12.5px] text-ink">{headline(e.error_message, 90)}</div>
             <div className="mt-0.5 truncate text-[12px] text-muted">
               {e.project}
+              {e.saved_by && <> · by {e.saved_by}</>}
               {e.kind === 'repeat' && e.origin_project !== e.project && <> · first fixed in {e.origin_project}</>}
             </div>
           </button>
@@ -361,7 +362,7 @@ export function FixDrawer({ id, onClose }: { id: number | null; onClose: () => v
                       <li key={o.id} className="relative py-1.5 pl-4 text-[13px]">
                         <span className={`absolute top-3 -left-[4.5px] h-2 w-2 rounded-full ${i === 0 ? 'bg-new' : 'bg-repeat'}`} aria-hidden />
                         <span className="font-medium text-ink">{o.project}</span>
-                        <span className="text-muted"> · {formatDate(o.seen_at, true)}{o.tool_context ? ` · via ${o.tool_context}` : ''}</span>
+                        <span className="text-muted"> · {formatDate(o.seen_at, true)}{o.saved_by ? ` · by ${o.saved_by}` : ''}{o.tool_context ? ` · via ${o.tool_context}` : ''}</span>
                         {o.minutes_to_fix != null && (
                           <span className={`ml-1 text-[12px] font-medium ${i === 0 ? 'text-muted' : 'text-good'}`}>
                             · fixed in {o.minutes_to_fix} min

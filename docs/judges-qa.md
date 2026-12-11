@@ -42,8 +42,9 @@ debugging, save after a confirmed fix"; each tool description repeats when to ca
 not save it.
 
 **How would it scale to a team?**
-Today: one shared deployment + token already works for a small team (one memory, everyone's fixes).
-Next: per-user tokens and attribution, project-level permissions, Postgres instead of SQLite (the store
+Today: one shared deployment with **named team tokens** (`DEJAFIX_TEAM_TOKENS`) already works for a
+small team: one memory, every save attributed ("by alice"), and `dejafix sync` merges local memories into it.
+Next: accounts and project-level permissions, Postgres instead of SQLite (the store
 is one module, the SQL is standard apart from FTS5, which maps to Postgres full-text search), and
 optional embeddings for cross-wording matches. Fingerprints make team-wide dedupe cheap: "this error
 was fixed by Sam in another repo last month".

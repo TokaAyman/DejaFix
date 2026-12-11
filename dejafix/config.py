@@ -55,6 +55,24 @@ def api_token() -> str | None:
     return os.environ.get("DEJAFIX_API_TOKEN") or None
 
 
+def team_tokens() -> dict[str, str]:
+    """Named tokens for team mode: DEJAFIX_TEAM_TOKENS="alice:tok1,bob:tok2" -> {token: name}."""
+    out: dict[str, str] = {}
+    for part in os.environ.get("DEJAFIX_TEAM_TOKENS", "").split(","):
+        name, sep, token = part.strip().partition(":")
+        if sep and name.strip() and token.strip():
+            out[token.strip()] = name.strip()
+    return out
+
+
+def accepted_tokens() -> dict[str, str | None]:
+    """Every token the server accepts -> the user name it identifies (None for the shared token)."""
+    tokens: dict[str, str | None] = dict(team_tokens())
+    if api_token():
+        tokens.setdefault(api_token() or "", None)
+    return tokens
+
+
 def wellknown_verify() -> str | None:
     """Public claim token for wellknown.network (served at /.well-known/wellknown-verify.txt)."""
     return (os.environ.get("DEJAFIX_WELLKNOWN_VERIFY") or "").strip() or None

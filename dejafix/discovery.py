@@ -38,7 +38,7 @@ def server_card(base_url: str) -> dict[str, Any]:
         "url": f"{base_url}/mcp",
         "supportedProtocolVersions": SUPPORTED_PROTOCOLS,
     }
-    if config.api_token():
+    if config.accepted_tokens():
         remote["headers"] = [{
             "name": "Authorization",
             "description": "Bearer token set by the server owner (DEJAFIX_API_TOKEN).",
@@ -91,7 +91,7 @@ def wellknown_manifest(base_url: str) -> dict[str, Any]:
             "homepage": base_url,
             "protocols": ["mcp"],
             "endpoints": [{"url": f"{base_url}/mcp", "type": "mcp_streamable_http",
-                           "auth": "api_key" if config.api_token() else "none"}],
+                           "auth": "api_key" if config.accepted_tokens() else "none"}],
             "tags": ["developer-tools", "debugging", "memory", "errors", "claude-code", "mcp"],
             "pricing": {"model": "free"},
             "skills": [

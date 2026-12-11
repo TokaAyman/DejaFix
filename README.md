@@ -65,6 +65,8 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
 - **Measured time saved**: `search_past_errors` starts a clock and `save_fix` stops it, so DejaFix
   records how long the first fix took and how long each reuse took (or the AI passes `minutes_spent`).
   The dashboard shows "first fix 45 min, with DejaFix 3 min" per error.
+- **Team mode**: give each teammate a named token (`DEJAFIX_TEAM_TOKENS`); every fix records who saved it,
+  so the team sees "already solved by Sam last month" instead of re-debugging.
 - **Local ↔ cloud sync**: `dejafix --api <server> sync` pushes your local memory to a DejaFix server and
   pulls back what is there; every occurrence has a stable id, so syncing twice never double-counts.
 - **Weekly digest**: "what kept breaking" for the last 7/30 days with root-cause suggestions, as an MCP
@@ -267,6 +269,7 @@ Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category
 | `DEJAFIX_ALLOWED_HOSTS` | unset | Extra public hostnames for `/mcp` (Render/Railway hosts are detected automatically) |
 | `DEJAFIX_SEED_ON_START` | `0` (`1` in Docker) | Seed fictional demo data when the DB is empty |
 | `DEJAFIX_MAX_FIXES` | `0` (`500` in Docker) | Safety cap for public demos |
+| `DEJAFIX_TEAM_TOKENS` | unset | Team mode: `alice:token1,bob:token2`; each save records who made it |
 | `DEJAFIX_REMOTE_TOKEN` | unset | CLI only: bearer token sent with `--api` calls (e.g. `sync`) |
 | `DEJAFIX_WELLKNOWN_VERIFY` | unset | Claim token served at `/.well-known/wellknown-verify.txt` ([Wellknown](docs/wellknown.md)) |
 
@@ -290,7 +293,8 @@ safety) · pytest · Docker · Render.
 - **The public demo is shared and temporary**: free hosting wipes the disk on restart, and the demo
   re-seeds fictional data. For private use run it locally, or deploy with `DEJAFIX_API_TOKEN` and a
   persistent disk.
-- **Single user**: one database, no accounts or per-team permissions yet.
+- **Lightweight team mode**: named tokens attribute saves ("by alice"), but there are no accounts,
+  roles or per-project permissions yet; anyone with a token can write.
 - **The Claude Code importer is heuristic**: it only finds errors that were fixed by re-running the
   same kind of command in the same session; explanations are taken from the assistant's text, so the
   review file is worth a quick look before importing.
@@ -300,7 +304,7 @@ safety) · pytest · Docker · Render.
 ## Future work
 
 - Optional semantic search with a small local embedding model (`DEJAFIX_EMBEDDINGS=local`), FTS5 fallback.
-- Team mode: shared server with per-user tokens, project permissions and "who fixed this".
+- Team mode, next steps: project-level permissions and per-user dashboards.
 - Publish to the official MCP Registry.
 
 ## Author and tools

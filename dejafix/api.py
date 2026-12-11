@@ -53,6 +53,7 @@ class FixIn(BaseModel):
     tool_context: str | None = None
     seen_at: str | None = Field(None, description="ISO timestamp; defaults to now (used by import).")
     minutes_spent: float | None = Field(None, ge=0, le=600, description="Minutes spent fixing, if known.")
+    saved_by: str | None = Field(None, max_length=100, description="Only honoured for synced records (uid).")
     uid: str | None = Field(None, max_length=64, description="Occurrence id from another DejaFix (sync); "
                                                              "a known uid is a no-op.")
 
@@ -80,12 +81,13 @@ class TokenGate:
     """Optional bearer-token guard (pure ASGI, so SSE/MCP streaming is untouched).
 
     Protects every write under /api/ and the whole /mcp endpoint. Reads (dashboard,
-    health, discovery docs) stay public.
+    health, discovery docs) stay public. Accepts the shared token and any team token;
+    a team token's name is put in scope["state"]["dejafix_user"] for attribution.
     """
 
-    def __init__(self, app: ASGIApp, token: str) -> None:
+    def __init__(self, app: ASGIApp, tokens: dict[str, str | None]) -> None:
         self.app = app
-        self.expected = f"Bearer {token}".encode()
+        self.expected = [(f"Bearer {t}".encode(), name) for t, name in tokens.items()]
 
     @staticmethod
     def _protected(method: str, path: str) -> bool:
@@ -98,7 +100,10 @@ class TokenGate:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and self._protected(scope["method"], scope["path"]):
             auth = dict(scope["headers"]).get(b"authorization", b"")
-            if not hmac.compare_digest(auth, self.expected):
+            match = [name for exp, name in self.expected if hmac.compare_digest(auth, exp)]
+            if match:
+                scope.setdefault("state", {})["dejafix_user"] = match[0]
+            else:
                 body = b'{"detail":"Missing or invalid token. Send Authorization: Bearer <DEJAFIX_API_TOKEN>."}'
                 await send({"type": "http.response.start", "status": 401, "headers": [
                     (b"content-type", b"application/json"), (b"www-authenticate", b"Bearer")]})
@@ -111,7 +116,7 @@ def create_app(store: Store | None = None) -> FastAPI:
     store = store or Store()
     mcp = build_server(store)
     mcp_http = mcp.streamable_http_app(transport_security=_transport_security())
-    token = config.api_token()
+    tokens = config.accepted_tokens()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -133,16 +138,16 @@ def create_app(store: Store | None = None) -> FastAPI:
         allow_headers=["*"],
         expose_headers=["Mcp-Session-Id"],
     )
-    if token:
-        app.add_middleware(TokenGate, token=token)
-        log.info("API token enabled: writes and /mcp require a bearer token")
+    if tokens:
+        app.add_middleware(TokenGate, tokens=tokens)
+        log.info("Token auth enabled (%d token(s)): writes, export and /mcp need a bearer token", len(tokens))
 
     # ------------------------------------------------------------------ routes
 
     @app.get("/health")
     def health() -> dict[str, object]:
         return {"status": "ok", "version": __version__, "fixes": store.count(),
-                "auth": "token" if token else "open"}
+                "auth": "token" if tokens else "open"}
 
     # ------------------------------------------------- MCP discovery (SEP-2127)
 
@@ -208,12 +213,15 @@ def create_app(store: Store | None = None) -> FastAPI:
             raise HTTPException(404, str(e)) from e
 
     @app.post("/api/fixes", response_model=SaveResult, status_code=201)
-    def create_fix(body: FixIn) -> SaveResult:
+    def create_fix(body: FixIn, request: Request) -> SaveResult:
+        user = getattr(request.state, "dejafix_user", None)
         try:
             return store.save_fix(project=body.project, error_message=body.error_message, fix=body.fix,
                                   cause=body.cause, commands=body.commands, tags=body.tags,
                                   category=body.category, tool_context=body.tool_context or "api",
-                                  seen_at=body.seen_at, minutes_spent=body.minutes_spent, uid=body.uid)
+                                  seen_at=body.seen_at, minutes_spent=body.minutes_spent, uid=body.uid,
+                                  # synced records keep their original author; new saves use the caller
+                                  saved_by=(body.saved_by or user) if body.uid else user)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
 

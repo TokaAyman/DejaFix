@@ -84,6 +84,7 @@ MIGRATIONS = [
     ("fixes", "original_minutes", "REAL"),        # measured time to fix it the first time
     ("occurrences", "minutes_to_fix", "REAL"),    # measured time for this occurrence
     ("occurrences", "uid", "TEXT"),               # global id, makes sync idempotent
+    ("occurrences", "saved_by", "TEXT"),          # team mode: who saved this occurrence
 ]
 
 

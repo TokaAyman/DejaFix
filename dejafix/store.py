@@ -88,6 +88,7 @@ class Store:
         seen_at: str | None = None,
         minutes_spent: float | None = None,
         uid: str | None = None,
+        saved_by: str | None = None,
     ) -> SaveResult:
         if uid:  # sync: this exact occurrence is already here -> no-op
             done = self._existing_occurrence(uid)
@@ -164,9 +165,9 @@ class Store:
             minutes = (round(float(minutes_spent), 1)
                        if minutes_spent is not None and 0 <= float(minutes_spent) <= MAX_MEASURED_MINUTES else None)
             cur = conn.execute(
-                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context, minutes_to_fix, uid) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (fix_id, project, when, client, minutes, uid or uuid.uuid4().hex),
+                "INSERT INTO occurrences (fix_id, project, seen_at, tool_context, minutes_to_fix, uid, saved_by) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (fix_id, project, when, client, minutes, uid or uuid.uuid4().hex, saved_by),
             )
             if search_id is not None:
                 conn.execute("UPDATE searches SET occurrence_id = ? WHERE id = ?", (cur.lastrowid, search_id))
@@ -204,13 +205,13 @@ class Store:
         """Every occurrence with its fix data, oldest first: the unit of sync/backup (has a stable uid)."""
         with connect(self.path) as conn:
             rows = conn.execute(
-                """SELECT o.uid, o.project, o.seen_at, o.tool_context, o.minutes_to_fix,
+                """SELECT o.uid, o.project, o.seen_at, o.tool_context, o.minutes_to_fix, o.saved_by,
                           f.error_message, f.cause, f.fix, f.commands, f.tags, f.category
                    FROM occurrences o JOIN fixes f ON f.id = o.fix_id ORDER BY o.seen_at, o.id""").fetchall()
         return [{"uid": r["uid"], "project": r["project"], "error_message": r["error_message"], "cause": r["cause"],
                  "fix": r["fix"], "commands": r["commands"], "tags": _parse_tags(r["tags"]),
                  "category": r["category"], "seen_at": r["seen_at"], "tool_context": r["tool_context"],
-                 "minutes_spent": r["minutes_to_fix"]} for r in rows]
+                 "minutes_spent": r["minutes_to_fix"], "saved_by": r["saved_by"]} for r in rows]
 
     def import_record(self, rec: dict[str, object]) -> SaveResult:
         return self.save_fix(
@@ -218,7 +219,8 @@ class Store:
             cause=str(rec.get("cause") or ""), commands=rec.get("commands"),  # type: ignore[arg-type]
             tags=rec.get("tags"), category=rec.get("category"),  # type: ignore[arg-type]
             tool_context=rec.get("tool_context"), seen_at=rec.get("seen_at"),  # type: ignore[arg-type]
-            minutes_spent=rec.get("minutes_spent"), uid=rec.get("uid"))  # type: ignore[arg-type]
+            minutes_spent=rec.get("minutes_spent"), uid=rec.get("uid"),  # type: ignore[arg-type]
+            saved_by=rec.get("saved_by"))  # type: ignore[arg-type]
 
     def _measure_from_search(self, conn: sqlite3.Connection, err: str, fp: str, fix_id: int,
                              when: str) -> tuple[int | None, float | None]:
@@ -436,7 +438,7 @@ class Store:
             SELECT r.id AS occurrence_id, r.seen_at, r.project,
                    CASE WHEN r.n = 1 THEN 'new' ELSE 'repeat' END AS kind,
                    f.id AS fix_id, f.project AS origin_project, f.error_message, f.category,
-                   f.cause, f.fix, f.times_seen
+                   f.cause, f.fix, f.times_seen, r.saved_by
             FROM ranked r JOIN fixes f ON f.id = r.fix_id
         """
         params: list[object] = []

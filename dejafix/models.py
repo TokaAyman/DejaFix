@@ -34,6 +34,7 @@ class Occurrence(BaseModel):
     seen_at: str
     tool_context: str | None = None
     minutes_to_fix: float | None = Field(None, description="Measured time to fix this occurrence.")
+    saved_by: str | None = Field(None, description="Team mode: who saved it.")
 
 
 class FixDetail(Fix):
@@ -86,6 +87,7 @@ class TimelineEvent(BaseModel):
     cause: str
     fix: str
     times_seen: int
+    saved_by: str | None = None
 
 
 class RepeatOffender(BaseModel):
