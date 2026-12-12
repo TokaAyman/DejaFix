@@ -10,13 +10,12 @@ import {
 
 function Tile({ label, value, note, accent }: { label: string; value: string; note?: string; accent?: 'repeat' }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+    <div title={note} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
       <div className="flex items-center gap-2 text-[13px] text-muted">
         {accent === 'repeat' && <span className="h-2 w-2 rounded-full bg-repeat" aria-hidden />}
         {label}
       </div>
       <div className="mt-1 text-3xl font-semibold tracking-tight text-ink sm:text-[34px]">{value}</div>
-      {note && <div className="mt-1 text-[12px] text-muted">{note}</div>}
     </div>
   )
 }
@@ -243,7 +242,7 @@ export function Explorer({ projects, category, setCategory, onSelect, refreshKey
           {projects.map((p) => <option key={p.project} value={p.project}>{p.project} ({p.fix_count})</option>)}
         </select>
       </div>
-      <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
+      <div className="mt-3 mb-5 flex flex-wrap gap-1.5" role="group" aria-label="Filter by category">
         {['', ...CATEGORIES].map((c) => (
           <button key={c || 'all'} type="button" onClick={() => setCategory(c)} aria-pressed={category === c}
                   className={`rounded-full border px-2.5 py-1 text-[12px] font-medium transition ${
@@ -251,10 +250,6 @@ export function Explorer({ projects, category, setCategory, onSelect, refreshKey
             {c || 'all'}
           </button>
         ))}
-      </div>
-      <div className="mt-2 mb-4 text-[12px] text-muted">
-        {q ? 'Ranked: exact repeats first, then related fixes (BM25 full-text + feedback).'
-           : `Timeline${project ? ` for ${project}` : ' across all projects'}, newest first.`}
       </div>
       {active.error ? <ErrorState message={active.error} onRetry={active.reload} />
         : active.loading && !active.data ? <Skeleton lines={5} />

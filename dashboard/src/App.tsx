@@ -35,7 +35,7 @@ function ConnectCard() {
   const url = `${window.location.origin}/mcp`
   const cmd = `claude mcp add --transport http dejafix ${url}`
   return (
-    <Card title="Connect your AI assistant" subtitle="Any MCP client: Claude Code, Claude Desktop, Cursor, Antigravity.">
+    <Card title="Connect your AI assistant">
       <div className="space-y-2">
         <div className="flex items-center gap-2 rounded-lg bg-surface-2 px-3 py-2">
           <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink">{url}</code>
@@ -98,11 +98,8 @@ export default function App() {
   return (
     <div className="min-h-screen bg-page font-sans text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-3 sm:px-6">
-          <h1 aria-label="DejaFix" className="shrink-0"><Logo /></h1>
-          <p className="hidden min-w-0 truncate text-[12px] text-muted md:block">
-            Your AI assistant’s memory of every error you’ve already fixed
-          </p>
+        <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-2 sm:px-6">
+          <h1 aria-label="DejaFix" className="shrink-0"><Logo className="h-12 w-auto sm:h-16" /></h1>
           <div className="ml-auto flex items-center gap-2">
             <LiveDot status={status} />
             <a href="/docs" className="hidden rounded-lg px-2.5 py-1.5 text-[13px] text-muted hover:text-ink sm:inline">API</a>
@@ -121,10 +118,10 @@ export default function App() {
           : <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[108px] animate-pulse rounded-2xl bg-surface" />)}</div>}
 
         <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
-          <Card className="lg:col-span-2" title="Activity" subtitle="Errors logged per week, last 16 weeks">
+          <Card className="lg:col-span-2" title="Activity">
             {stats.data ? <WeeklyChart weekly={stats.data.weekly} /> : <Skeleton lines={6} />}
           </Card>
-          <Card title="Live feed" subtitle="Saved by AI assistants in real time" action={<LiveDot status={status} />}>
+          <Card title="Live feed" action={<LiveDot status={status} />}>
             {initialFeed.error ? <ErrorState message={initialFeed.error} onRetry={initialFeed.reload} />
               : initialFeed.loading ? <Skeleton lines={6} />
               : <LiveFeed events={feed} freshIds={fresh} onSelect={setSelected} />}
@@ -132,19 +129,19 @@ export default function App() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-3 lg:gap-5">
-          <Card className="lg:col-span-2" title="Explore fixes" subtitle="Search every fix you have ever saved, or browse a project timeline">
+          <Card className="lg:col-span-2" title="Explore fixes">
             <Explorer projects={projects.data ?? []} category={category} setCategory={setCategory}
                       onSelect={setSelected} refreshKey={refreshKey} />
           </Card>
           <div className="min-w-0 space-y-4 lg:space-y-5">
-            <Card title="Repeat offenders" subtitle="Errors that keep coming back">
+            <Card title="Repeat offenders">
               {offenders.error ? <ErrorState message={offenders.error} onRetry={offenders.reload} />
                 : !offenders.data ? <Skeleton lines={6} />
                 : offenders.data.length ? <OffendersChart items={offenders.data} onSelect={setSelected} />
                 : <Empty title="No repeats yet" hint="When an error comes back, it shows up here." />}
             </Card>
             <DigestCard refreshKey={refreshKey} onSelect={setSelected} />
-            <Card title="By category" subtitle="Click to filter">
+            <Card title="By category">
               {stats.data ? (stats.data.top_categories.length
                 ? <CategoryChart items={stats.data.top_categories} selected={category} onSelect={setCategory} />
                 : <Empty title="No fixes yet" />) : <Skeleton lines={5} />}

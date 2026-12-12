@@ -19,7 +19,6 @@ export function DigestCard({ refreshKey, onSelect }: { refreshKey: number; onSel
   return (
     <Card
       title="Digest"
-      subtitle="What broke and what kept coming back"
       action={
         <div className="flex rounded-lg border border-line p-0.5" role="group" aria-label="Digest period">
           {PERIODS.map((p) => (
@@ -75,8 +74,7 @@ export function DigestCard({ refreshKey, onSelect }: { refreshKey: number; onSel
                 ))}
               </ul>
             )}
-            <div className="flex items-center justify-between border-t border-line pt-3">
-              <span className="text-[12px] text-muted">For a standup, retro or team chat</span>
+            <div className="flex items-center justify-end border-t border-line pt-3">
               <CopyButton text={d.markdown} label="Copy as Markdown" />
             </div>
           </div>

@@ -1,11 +1,11 @@
-<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg"><img src="docs/logo-light.svg" width="300" alt="DejaFix"></picture></h1>
+<h1 align="center"><img src="docs/banner.svg" width="100%" alt="DejaFix"></h1>
 
 <p align="center"><b>Give your AI coding assistant a memory of every error you have already fixed,<br>so you never solve the same problem twice.</b></p>
 
 <p align="center">
   <a href="https://wellknown.network/agents/dejafix"><img src="https://wellknown.network/agents/dejafix/badge.svg" alt="Wellknown: live"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/tests-125%20passing-brightgreen" alt="125 tests passing">
+  <img src="https://img.shields.io/badge/tests-129%20passing-brightgreen" alt="129 tests passing">
 </p>
 
 <p align="center">
@@ -95,7 +95,7 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   official MCP Registry.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
   container (62 MB RAM).
-- **125 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
+- **129 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
   client, every API route, timing, sync, team mode, importer, deployment config, the hook.
 
 ### Experimental: semantic search (local only)
