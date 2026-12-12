@@ -2,6 +2,12 @@
 
 Track: **Tools & Toolkits for AI Agents**. Internal deadline: **Sun Dec 13, 4 PM Cairo**.
 
+## Files to upload
+
+- Video: MP4 or MOV, under 5 minutes, up to 300 MB
+- Slides: `DejaFix-slides.pdf`
+- Cover image: `docs/cover.png` (16:9)
+
 ## Links
 
 - Repo: https://github.com/TokaAyman/DejaFix
@@ -27,10 +33,10 @@ different project, path or port is recognised as a repeat and the old fix is reu
 redacted before anything is stored. The dashboard shows repeat offenders, project timelines, ranked
 search and a live feed of fixes as the AI saves them.
 
-Beyond the core: DejaFix measures real time saved (the AI's search starts a clock, the save stops it:
+Beyond the core: DejaFix measures time saved (the AI's search starts a clock, the save stops it:
 in the demo example, "first fix 45 min, with DejaFix 3 min"), produces a weekly "what kept breaking" digest, can start full by
 importing fixed errors from your Claude Code history, supports small teams with named tokens ("fixed by
-Alice") and syncs a local memory with a server. It is listed and owner-verified on Wellknown. An
+Alice") and automatically syncs the projects you choose from local memory to a dashboard. It is listed and owner-verified on Wellknown. An
 experimental, local-only semantic search finds fixes described in different words without any API key.
 
 **Use case:** A developer starts a new project, `git push` fails with
@@ -47,7 +53,7 @@ with FTS5/BM25 boosted by recurrence and fix feedback. FastAPI serves the REST A
 Events live stream, an MCP Server Card (SEP-2127) and the React/Vite/TypeScript/Tailwind dashboard
 from one Docker container on Render. Time-to-fix is measured from search to save; sync is idempotent
 via occurrence ids; team tokens attribute saves; an optional local embedding model (fastembed) is fused
-with BM25 by Reciprocal Rank Fusion (local only). 125 pytest tests.
+with BM25 by Reciprocal Rank Fusion (local only). 129 pytest tests.
 
 **Integrations:** Model Context Protocol (stdio + streamable HTTP), Claude Code, Claude Desktop,
 claude.ai custom connectors, Google Antigravity, Cursor, Wellknown (listed, verified owner), MCP Server
@@ -67,7 +73,7 @@ SQLite, React, developer productivity.
 4. **Safe and open:** secrets are redacted before storage, local-first SQLite you own, works with any
    MCP client (Claude Code, Desktop, claude.ai, Antigravity, Cursor) over stdio or HTTP.
 5. **Visible, measured value:** a live dashboard with repeats caught, time saved (timed per fix; demo example:
-   "45 min → 3 min"), repeat offenders and a weekly digest. Deployed, tested (125 tests), verified on Wellknown.
+   "45 min → 3 min"), repeat offenders and a weekly digest. Deployed, tested (129 tests), verified on Wellknown.
 
 ## 3-minute demo video script
 
