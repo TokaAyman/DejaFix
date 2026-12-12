@@ -187,7 +187,7 @@ const FIX = 'M823.5 335.8H878.3V349H838.5L823.5 362.5ZM824 371 839 357.5V370H873
 
 export function Logo({ className = 'h-16 w-auto' }: { className?: string }) {
   return (
-    <svg viewBox="334 256 640 212" className={className} aria-hidden>
+    <svg viewBox="434 256 540 212" className={className} aria-hidden>
       <defs>
       <linearGradient id="dfA" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stopColor="#14b983"/>
@@ -220,11 +220,11 @@ export function Logo({ className = 'h-16 w-auto' }: { className?: string }) {
       </defs>
       <mask id="dfM" maskUnits="userSpaceOnUse" x="300" y="230" width="720" height="280">
       <rect x="300" y="230" width="720" height="280" fill="#fff"/>
-      <path d="M374 295H464C513 299 541 337 541 377C541 425 508 462 459 462H374Z" fill="#3a3a3a"/>
+      <path transform="translate(296.9 197.7) scale(0.467)" d="M374 295H464C513 299 541 337 541 377C541 425 508 462 459 462H374Z" fill="#3a3a3a"/>
       </mask>
       <g mask="url(#dfM)">
       <g transform="translate(-34.8 -34.8)" opacity="0.45" stroke="var(--logo-echo)" strokeWidth="2.6" strokeLinejoin="round" fill="var(--logo-echo)">
-      <g transform="translate(333 275)" fillOpacity="0.16">
+      <g transform="translate(452.4 326.2) scale(0.467)" fillOpacity="0.16">
       <path d={MARK.join('')}/>
       <path d={WRENCH} fillRule="evenodd"/>
       </g>
@@ -234,7 +234,7 @@ export function Logo({ className = 'h-16 w-auto' }: { className?: string }) {
       </g>
       </g>
       <g transform="translate(-23.2 -23.2)" opacity="0.7" stroke="var(--logo-echo)" strokeWidth="2.6" strokeLinejoin="round" fill="var(--logo-echo)">
-      <g transform="translate(333 275)" fillOpacity="0.16">
+      <g transform="translate(452.4 326.2) scale(0.467)" fillOpacity="0.16">
       <path d={MARK.join('')}/>
       <path d={WRENCH} fillRule="evenodd"/>
       </g>
@@ -244,7 +244,7 @@ export function Logo({ className = 'h-16 w-auto' }: { className?: string }) {
       </g>
       </g>
       <g transform="translate(-11.6 -11.6)" opacity="0.95" stroke="var(--logo-echo)" strokeWidth="2.6" strokeLinejoin="round" fill="var(--logo-echo)">
-      <g transform="translate(333 275)" fillOpacity="0.16">
+      <g transform="translate(452.4 326.2) scale(0.467)" fillOpacity="0.16">
       <path d={MARK.join('')}/>
       <path d={WRENCH} fillRule="evenodd"/>
       </g>
@@ -255,7 +255,7 @@ export function Logo({ className = 'h-16 w-auto' }: { className?: string }) {
       </g>
       </g>
       <g>
-      <g transform="translate(333 275)">
+      <g transform="translate(452.4 326.2) scale(0.467)">
       <path fill="url(#dfA)" d={MARK[0]}/>
       <path fill="url(#dfB)" d="M52 31.5H131C148 32 160 39 172 51H154C147 45 140 42.5 131 42.5H63V105L52 117.5Z"/>
       <path fill="url(#dfD)" d={MARK[1]}/>
