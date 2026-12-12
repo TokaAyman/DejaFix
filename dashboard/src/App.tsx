@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, type TimelineEvent } from './api'
 import { CategoryChart, OffendersChart, WeeklyChart } from './charts'
 import { DigestCard } from './digest'
+import { Hero } from './hero'
 import { useAsync, useLiveEvents, useTheme } from './hooks'
 import { Explorer, FixDrawer, LiveDot, LiveFeed, StatTiles } from './panels'
 import { Card, CopyButton, Empty, ErrorState, Logo, Skeleton, headline } from './ui'
@@ -112,7 +113,9 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1240px] space-y-4 px-4 py-5 sm:px-6 lg:space-y-5 lg:py-7">
+      <Hero />
+
+      <main id="dashboard" className="scroll-mt-16 mx-auto max-w-[1240px] space-y-4 px-4 py-5 sm:px-6 lg:space-y-5 lg:py-7">
         {stats.error ? <ErrorState message={stats.error} onRetry={stats.reload} />
           : stats.data ? <StatTiles stats={stats.data} />
           : <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="h-[108px] animate-pulse rounded-2xl bg-surface" />)}</div>}
@@ -146,7 +149,7 @@ export default function App() {
                 ? <CategoryChart items={stats.data.top_categories} selected={category} onSelect={setCategory} />
                 : <Empty title="No fixes yet" />) : <Skeleton lines={5} />}
             </Card>
-            <ConnectCard />
+            <div id="connect" className="scroll-mt-24"><ConnectCard /></div>
           </div>
         </div>
 

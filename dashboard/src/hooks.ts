@@ -48,14 +48,14 @@ export type Theme = 'light' | 'dark'
 export function useTheme(): [Theme, () => void] {
   const [theme, setTheme] = useState<Theme>(() => {
     try {
-      const saved = localStorage.getItem('dejafix-theme')
+      const saved = localStorage.getItem('dejafix-look')
       if (saved === 'light' || saved === 'dark') return saved
     } catch { /* storage blocked */ }
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    return 'dark'
   })
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
-    try { localStorage.setItem('dejafix-theme', theme) } catch { /* ignore */ }
+    try { localStorage.setItem('dejafix-look', theme) } catch { /* ignore */ }
   }, [theme])
   return [theme, () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))]
 }
