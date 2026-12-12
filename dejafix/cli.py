@@ -40,6 +40,8 @@ def _http(api: str, method: str, path: str, body: Any = None) -> Any:
         raise SystemExit(f"API error {e.code}: {e.read().decode(errors='replace')[:300]}") from e
     except urllib.error.URLError as e:
         raise SystemExit(f"Cannot reach {api}: {e.reason}") from e
+    except TimeoutError as e:
+        raise SystemExit(f"Cannot reach {api}: timed out") from e
 
 
 def _ask(label: str, required: bool = True, multiline: bool = False) -> str:
@@ -63,6 +65,51 @@ def _save(args: argparse.Namespace, payload: dict[str, Any]) -> dict[str, Any]:
     return Store().save_fix(**{**payload, "tool_context": payload.get("tool_context") or "cli"}).model_dump()
 
 
+def _auto_sync(args: argparse.Namespace) -> None:
+    """After a local save: send it to the dashboard now (the command is about to exit)."""
+    if args.api:
+        return
+    from . import autosync
+    from .store import Store
+    store = Store()
+    if (cfg := autosync.load(store)) is None:
+        return
+    try:
+        if n := autosync.push(store, cfg):
+            print(f"Synced {n} to {cfg.url}")
+    except SystemExit as e:
+        print(f"Saved locally. Not synced yet ({e}); DejaFix tries again after the next save.", file=sys.stderr)
+
+
+def _configure_auto_sync(args: argparse.Namespace) -> None:
+    from . import autosync
+    from .store import Store
+    store = Store()
+    if args.off:
+        print("Automatic sync is now off." if autosync.disable(store) else "Automatic sync was not on.")
+        return
+    if args.status:
+        cfg = autosync.load(store)
+        if cfg is None:
+            print("Automatic sync is off.")
+        else:
+            print(f"Automatic sync is on: {cfg.url}\nProjects: "
+                  + ("ALL" if cfg.projects is None else ", ".join(cfg.projects)))
+        return
+    if not args.api:
+        raise SystemExit("sync needs a server: dejafix --api https://your-dejafix sync --auto --projects a,b")
+    projects = [p.strip() for p in (args.projects or "").split(",") if p.strip()]
+    if bool(projects) == args.all_projects:
+        raise SystemExit("Choose what to send: --projects shop-api,blog  or  --all-projects\n"
+                         "Careful: anyone who can open that dashboard can read what you sync "
+                         "(a token protects writing, not reading).")
+    cfg = autosync.enable(store, args.api, None if args.all_projects else projects)
+    print(f"Automatic sync is on: every save in {'ALL projects' if args.all_projects else ', '.join(projects)} "
+          f"goes to {cfg.url}\nAnyone who can open that dashboard can read those entries. "
+          "Turn off: dejafix sync --off\nRestart open AI chats so they pick it up.")
+    _auto_sync(argparse.Namespace(api=None))
+
+
 def cmd_add(args: argparse.Namespace) -> None:
     payload = {
         "project": args.project or _ask("Project"),
@@ -75,6 +122,7 @@ def cmd_add(args: argparse.Namespace) -> None:
     }
     r = _save(args, payload)
     print(r["message"])
+    _auto_sync(args)
 
 
 def cmd_search(args: argparse.Namespace) -> None:
@@ -140,6 +188,7 @@ def cmd_import(args: argparse.Namespace) -> None:
         new += r["is_new"]
         repeats += not r["is_new"]
     print(f"Imported {len(items)} entries: {new} new fixes, {repeats} repeats.")
+    _auto_sync(args)
 
 
 def cmd_import_claude(args: argparse.Namespace) -> None:
@@ -161,6 +210,7 @@ def cmd_import_claude(args: argparse.Namespace) -> None:
             new += r["is_new"]
             repeats += not r["is_new"]
         print(f"Imported: {new} new fixes, {repeats} repeats.")
+        _auto_sync(args)
     else:
         out = Path(args.out).expanduser()
         out.parent.mkdir(parents=True, exist_ok=True)
@@ -178,6 +228,9 @@ def cmd_export(args: argparse.Namespace) -> None:
 def cmd_sync(args: argparse.Namespace) -> None:
     """Push local history to a DejaFix server and pull back what is there. Idempotent (uids)."""
     from .store import Store
+    if args.auto or args.off or args.status:
+        _configure_auto_sync(args)
+        return
     if not args.api:
         raise SystemExit("sync needs a server: dejafix --api https://your-dejafix sync")
     store = Store()
@@ -294,6 +347,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     sy = sub.add_parser("sync", help="Sync local memory with a DejaFix server (use with --api)")
     sy.add_argument("--direction", choices=["push", "pull", "both"], default="both")
+    sy.add_argument("--auto", action="store_true", help="From now on, send every new save to this server")
+    sy.add_argument("--projects", help="With --auto: only these projects, comma separated")
+    sy.add_argument("--all-projects", action="store_true", help="With --auto: send every project")
+    sy.add_argument("--off", action="store_true", help="Turn automatic sync off")
+    sy.add_argument("--status", action="store_true", help="Show whether automatic sync is on")
     sy.set_defaults(func=cmd_sync)
 
     sd = sub.add_parser("seed", help="Fill the DB with demo data")

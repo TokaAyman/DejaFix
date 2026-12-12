@@ -21,7 +21,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import __version__, config, discovery
+from . import __version__, autosync, config, discovery
 from .digest import build_digest
 from .mcp_server import build_server
 from .models import (
@@ -216,14 +216,16 @@ def create_app(store: Store | None = None) -> FastAPI:
     def create_fix(body: FixIn, request: Request) -> SaveResult:
         user = getattr(request.state, "dejafix_user", None)
         try:
-            return store.save_fix(project=body.project, error_message=body.error_message, fix=body.fix,
-                                  cause=body.cause, commands=body.commands, tags=body.tags,
-                                  category=body.category, tool_context=body.tool_context or "api",
-                                  seen_at=body.seen_at, minutes_spent=body.minutes_spent, uid=body.uid,
-                                  # synced records keep their original author; new saves use the caller
-                                  saved_by=(body.saved_by or user) if body.uid else user)
+            result = store.save_fix(project=body.project, error_message=body.error_message, fix=body.fix,
+                                    cause=body.cause, commands=body.commands, tags=body.tags,
+                                    category=body.category, tool_context=body.tool_context or "api",
+                                    seen_at=body.seen_at, minutes_spent=body.minutes_spent, uid=body.uid,
+                                    # synced records keep their original author; new saves use the caller
+                                    saved_by=(body.saved_by or user) if body.uid else user)
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
+        autosync.trigger(store, body.project, result.id)
+        return result
 
     @app.post("/api/fixes/{fix_id}/result", response_model=Fix)
     def mark_result(fix_id: int, body: ResultIn) -> Fix:

@@ -86,6 +86,10 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   succeeding) and imports error, cause, fix and commands, redacted, after a review step.
 - **Team mode**: give each teammate a named token (`DEJAFIX_TEAM_TOKENS`); every fix records who saved it,
   so the team sees "already solved by Sam last month" instead of re-debugging.
+- **Automatic dashboard sync**: `dejafix --api <server> sync --auto --projects shop-api,blog` once, and every
+  fix any local chatbot saves in those projects appears on that dashboard by itself. It keeps working offline
+  (saved locally first, sent later). Projects you did not list
+  are never sent, and neither is an error that also happened in one of them.
 - **Local ↔ cloud sync**: `dejafix --api <server> sync` pushes your local memory to a DejaFix server and
   pulls back what is there; every occurrence has a stable id, so syncing twice never double-counts.
 - **Discoverable**: listed and owner-verified on [Wellknown](https://wellknown.network/agents/dejafix);
@@ -291,6 +295,8 @@ dejafix import-claude                         # find fixed errors in ~/.claude/p
 dejafix import-claude --since 2026-08-01 --apply   # import them directly
 dejafix export > backup.json                  # everything, importable (stable ids)
 dejafix --api https://my-dejafix.example sync # push local history, pull the server's (idempotent)
+dejafix --api https://my-dejafix.example sync --auto --projects shop-api,blog  # from now on, sync every save
+dejafix sync --status                         # is automatic sync on, and for which projects (--off stops it)
 dejafix digest --days 7                       # what broke this week, as Markdown
 dejafix seed --reset                          # fictional demo data
 dejafix serve --port 8000                     # dashboard + API + /mcp
@@ -317,7 +323,7 @@ Interactive docs at `/docs`. `GET /api/fixes` (filters `project`, `q`, `category
 | `DEJAFIX_SEED_ON_START` | `0` (`1` in Docker) | Seed fictional demo data when the DB is empty |
 | `DEJAFIX_MAX_FIXES` | `0` (`500` in Docker) | Safety cap for public demos |
 | `DEJAFIX_TEAM_TOKENS` | unset | Team mode: `alice:token1,bob:token2`; each save records who made it |
-| `DEJAFIX_REMOTE_TOKEN` | unset | CLI only: bearer token sent with `--api` calls (e.g. `sync`) |
+| `DEJAFIX_REMOTE_TOKEN` | unset | Bearer token sent to the server by `--api` calls and by (automatic) sync |
 | `DEJAFIX_WELLKNOWN_VERIFY` | unset | Claim token served at `/.well-known/wellknown-verify.txt` ([Wellknown](docs/wellknown.md)) |
 
 Deployment guide (free hosting, findings, steps): [`docs/deploy.md`](docs/deploy.md).
@@ -341,6 +347,8 @@ safety) · pytest · Docker · Render.
 - **The public demo is shared and temporary**: free hosting wipes the disk on restart, and the demo
   re-seeds fictional data. For private use run it locally, or deploy with `DEJAFIX_API_TOKEN` and a
   persistent disk.
+- **A token protects writing, not reading**: anyone who can open a dashboard can read what is on it. That is why
+  automatic sync only sends the projects you name; keep private projects local or on a server only you can reach.
 - **Lightweight team mode**: named tokens attribute saves ("by alice"), but there are no accounts,
   roles or per-project permissions yet; anyone with a token can write.
 - **The Claude Code importer is heuristic**: it only finds errors that were fixed by re-running the

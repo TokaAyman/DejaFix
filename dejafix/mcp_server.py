@@ -17,7 +17,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import Field
 
-from . import __version__, config
+from . import __version__, autosync, config
 from .digest import build_digest
 from .models import Digest, Fix, ProjectSummary, RepeatOffender, SaveResult, SearchResult, TimelineEvent
 from .store import NotFoundError, Store
@@ -146,12 +146,15 @@ def build_server(store: Store | None = None) -> MCPServer:
     ) -> SaveResult:
         log.info("tool save_fix project=%s", project)
         try:
-            return st().save_fix(project=project, error_message=error_message, cause=cause, fix=fix,
-                                 commands=commands, tags=tags, category=category,
-                                 tool_context=_client_name(ctx), minutes_spent=minutes_spent,
-                                 saved_by=_user_name(ctx), repeat_of=repeat_of)
+            result = st().save_fix(project=project, error_message=error_message, cause=cause, fix=fix,
+                                   commands=commands, tags=tags, category=category,
+                                   tool_context=_client_name(ctx), minutes_spent=minutes_spent,
+                                   saved_by=_user_name(ctx), repeat_of=repeat_of)
         except ValueError as e:
             raise ToolError(str(e)) from e
+        if url := autosync.trigger(st(), project, result.id):
+            result.message += f" Syncing to the dashboard at {url}."
+        return result
 
     @mcp.tool(
         title="Search past errors",
@@ -269,7 +272,9 @@ def main(argv: list[str] | None = None) -> None:
     # stdout is the MCP channel in stdio mode, so all logs go to stderr.
     logging.basicConfig(level=logging.INFO, stream=sys.stderr,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    server = build_server()
+    store = Store()
+    autosync.trigger(store)  # catch up on anything an earlier session could not send
+    server = build_server(store)
     if args.http:
         server.run(transport="streamable-http", host=args.host, port=args.port)
     else:

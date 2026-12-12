@@ -290,6 +290,16 @@ class Store:
                  "category": r["category"], "seen_at": r["seen_at"], "tool_context": r["tool_context"],
                  "minutes_spent": r["minutes_to_fix"], "saved_by": r["saved_by"]} for r in rows]
 
+    def fix_projects_by_uid(self) -> dict[str, set[str]]:
+        """Occurrence uid -> every project (lower case) that shares its fix text."""
+        with connect(self.path) as conn:
+            rows = conn.execute("SELECT o.uid, p.project FROM occurrences o "
+                                "JOIN occurrences p ON p.fix_id = o.fix_id").fetchall()
+        out: dict[str, set[str]] = {}
+        for r in rows:
+            out.setdefault(r["uid"], set()).add(r["project"].lower())
+        return out
+
     def import_record(self, rec: dict[str, object]) -> SaveResult:
         return self.save_fix(
             project=str(rec["project"]), error_message=str(rec["error_message"]), fix=str(rec["fix"]),
