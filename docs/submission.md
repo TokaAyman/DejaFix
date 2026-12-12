@@ -4,7 +4,7 @@ Track: **Tools & Toolkits for AI Agents**. Internal deadline: **Sun Dec 13, 4 PM
 
 ## Files to upload
 
-- Video: MP4 or MOV, under 5 minutes, up to 300 MB
+- Video: `demo_dejafix_FINAL_my_voice.mp4` (2:37; the form accepts MP4 or MOV, under 5 minutes, up to 300 MB)
 - Slides: `DejaFix-slides.pdf`
 - Cover image: `docs/cover.png` (16:9)
 
@@ -74,17 +74,3 @@ SQLite, React, developer productivity.
    MCP client (Claude Code, Desktop, claude.ai, Antigravity, Cursor) over stdio or HTTP.
 5. **Visible, measured value:** a live dashboard with repeats caught, time saved (timed per fix; demo example:
    "45 min → 3 min"), repeat offenders and a weekly digest. Deployed, tested (129 tests), verified on Wellknown.
-
-## 3-minute demo video script
-
-| Time | Screen | Say |
-|---|---|---|
-| 0:00-0:20 | Terminal: the SSH error | "This is `Permission denied (publickey)`. I've fixed it in three projects, months apart, and re-debugged it from scratch every time. My AI assistant doesn't remember either." |
-| 0:20-0:40 | Dashboard top | "DejaFix gives your AI assistant a memory of every error you've already fixed. This is demo data, a fictional developer across five projects: 17 repeats caught, and about 6 hours saved. These are example numbers. With real use, DejaFix times each fix by itself." |
-| 0:40-0:55 | Repeat offenders → SSH 4× | "The same GitLab SSH error, four projects. That's the pattern DejaFix is built for." |
-| 0:55-1:35 | Claude Code in a new project | Paste the error. "I didn't ask it to: Claude calls `search_past_errors` first, finds my fix from shop-api, with the exact commands." Say "that worked". "Now it calls `save_fix` on its own." |
-| 1:35-1:55 | Dashboard, no refresh | "And the dashboard updates live: 'Déjà vu! Repeat caught', count goes to five, time saved goes up." |
-| 1:55-2:15 | Fix drawer | "Every fix keeps the root cause, the commands to copy, and every project where it happened. It also shows the time for each fix. In this example, the first fix took 45 minutes, and reusing it took 3." |
-| 2:15-2:30 | Digest card + search | "The weekly digest tells me what keeps breaking, ready to paste in a standup. Search ranks exact repeats first, and secrets like tokens are redacted before anything is stored." |
-| 2:30-2:50 | Architecture diagram (README) | "It's an MCP server, so it works in Claude Code, Claude Desktop, claude.ai, Antigravity and Cursor, locally over stdio or remotely over HTTP, with a SQLite database you own." |
-| 2:50-3:00 | Logo + URL | "DejaFix: never solve the same problem twice. Live at dejafix.onrender.com." |

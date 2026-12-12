@@ -18,7 +18,7 @@
 
 ![DejaFix dashboard](docs/screenshots/dashboard-dark.png)
 
-> 🎬 **30-second demo:** _GIF placeholder: `docs/demo.gif`_. Live demo: https://dejafix.onrender.com
+> **Live demo:** https://dejafix.onrender.com
 > (free hosting: the first visit after 15 idle minutes takes ~50 s to wake up). Demo data is fictional.
 
 ## The problem
