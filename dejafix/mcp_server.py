@@ -49,8 +49,8 @@ Keep it quiet: one search per error, at most one question, one save.
 """
 
 # Repeated in every search result, so clients that ignore server instructions still see it.
-AFTER_SEARCH = ("Next: when the user confirms it worked, call save_fix. If they move on without saying, "
-                "ask once: \"Did this solve your error? If yes, I'll save the fix to DejaFix.\"")
+AFTER_SEARCH = ("Answer the error now, without asking about saving yet. Later: when the user confirms it worked, "
+                "call save_fix. If a later message moves on without saying, ask once: \"Did this solve your error? If yes, I'll save the fix to DejaFix.\"")
 
 ReadOnly = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 
@@ -155,7 +155,8 @@ def build_server(store: Store | None = None) -> MCPServer:
 
     @mcp.tool(
         title="Search past errors",
-        description="Search the user's history of fixed errors. Call this FIRST whenever the user "
+        description="Search the user's history of fixed errors and bugs: git, docker, npm, pip, build, "
+                    "network, SSL, database, config and runtime problems. Call this FIRST whenever the user "
                     "mentions any error, before answering, even if you already know the solution and even in a "
                     "simple chat. Pass the key error text. Returns ranked past fixes (exact repeats first) "
                     "with cause, fix, commands, project and how often it happened.",

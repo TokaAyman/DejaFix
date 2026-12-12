@@ -213,6 +213,35 @@ def cmd_stats(args: argparse.Namespace) -> None:
           f"time saved: ~{s['time_saved_minutes']} min ({s['minutes_per_repeat']} min/repeat assumed)")
 
 
+def cmd_hook(args: argparse.Namespace) -> None:
+    """Claude Code UserPromptSubmit hook: search when the message contains an error (see claude_code.py)."""
+    from .claude_code import run_prompt_hook
+
+    def search(text: str) -> list[dict[str, Any]]:
+        if args.api:
+            return _http(args.api, "GET", "/api/search?" + urllib.parse.urlencode({"q": text[:1500], "limit": 3}))
+        from .store import Store
+        return [h.model_dump() for h in Store().search(text, limit=3, record=True)]
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+    out = run_prompt_hook(sys.stdin.read(), search)
+    if out:
+        print(out)
+
+
+def cmd_setup(args: argparse.Namespace) -> None:
+    from . import claude_code as cc
+    settings = Path(args.settings).expanduser()
+    if args.remove:
+        print("Automatic search removed." if cc.remove_hook(settings) else "Automatic search was not installed.")
+        return
+    _, message = cc.connect_mcp(args.api)
+    print(message)
+    changed = cc.install_hook(settings, args.api)
+    print(f"Automatic search {'installed' if changed else 'already installed'} in {settings}")
+    print("Restart Claude Code. Every message with an error is now checked in DejaFix first.")
+
+
 def cmd_digest(args: argparse.Namespace) -> None:
     if args.api:
         d = _http(args.api, "GET", f"/api/digest?days={args.days}")
@@ -277,6 +306,14 @@ def build_parser() -> argparse.ArgumentParser:
     dg.add_argument("-d", "--days", type=int, default=7)
     dg.add_argument("--json", action="store_true")
     dg.set_defaults(func=cmd_digest)
+
+    st = sub.add_parser("setup", help="Connect an AI client: `dejafix setup claude-code`")
+    st.add_argument("client", choices=["claude-code"])
+    st.add_argument("--settings", default="~/.claude/settings.json", help="Claude Code settings file")
+    st.add_argument("--remove", action="store_true", help="Remove the automatic search")
+    st.set_defaults(func=cmd_setup)
+
+    sub.add_parser("hook", help="Internal: used by Claude Code on every message").set_defaults(func=cmd_hook)
 
     sv = sub.add_parser("serve", help="Run API + dashboard + MCP-over-HTTP")
     sv.add_argument("--host", default="127.0.0.1")

@@ -47,7 +47,7 @@ with FTS5/BM25 boosted by recurrence and fix feedback. FastAPI serves the REST A
 Events live stream, an MCP Server Card (SEP-2127) and the React/Vite/TypeScript/Tailwind dashboard
 from one Docker container on Render. Time-to-fix is measured from search to save; sync is idempotent
 via occurrence ids; team tokens attribute saves; an optional local embedding model (fastembed) is fused
-with BM25 by Reciprocal Rank Fusion (local only). 111 pytest tests.
+with BM25 by Reciprocal Rank Fusion (local only). 125 pytest tests.
 
 **Integrations:** Model Context Protocol (stdio + streamable HTTP), Claude Code, Claude Desktop,
 claude.ai custom connectors, Google Antigravity, Cursor, Wellknown (listed, verified owner), MCP Server
@@ -67,7 +67,7 @@ SQLite, React, developer productivity.
 4. **Safe and open:** secrets are redacted before storage, local-first SQLite you own, works with any
    MCP client (Claude Code, Desktop, claude.ai, Antigravity, Cursor) over stdio or HTTP.
 5. **Visible, measured value:** a live dashboard with repeats caught, time saved (timed per fix; demo example:
-   "45 min → 3 min"), repeat offenders and a weekly digest. Deployed, tested (111 tests), verified on Wellknown.
+   "45 min → 3 min"), repeat offenders and a weekly digest. Deployed, tested (125 tests), verified on Wellknown.
 
 ## 3-minute demo video script
 

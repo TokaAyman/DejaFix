@@ -46,7 +46,9 @@ function ConnectCard() {
           <CopyButton text={cmd} />
         </div>
         <p className="text-[12px] text-muted">
-          Then your assistant searches past fixes before debugging and saves new ones automatically.{' '}
+          <b className="font-medium text-ink">On claude.ai:</b> add the first address as a custom connector. Then, in your chat,
+          open + → Connectors, switch DejaFix on, and set Tool access to “Always available”. Without this, claude.ai may
+          answer without checking your past fixes.{' '}
           <a href={`${REPO}#connect-your-ai`} className="font-medium text-accent hover:underline" target="_blank" rel="noreferrer">Setup guide</a>
         </p>
       </div>

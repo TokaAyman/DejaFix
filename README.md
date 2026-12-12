@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://wellknown.network/agents/dejafix"><img src="https://wellknown.network/agents/dejafix/badge.svg" alt="Wellknown: live"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license">
-  <img src="https://img.shields.io/badge/tests-111%20passing-brightgreen" alt="111 tests passing">
+  <img src="https://img.shields.io/badge/tests-125%20passing-brightgreen" alt="125 tests passing">
 </p>
 
 <p align="center">
@@ -93,7 +93,7 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   official MCP Registry.
 - **One service to deploy**: FastAPI serves the dashboard, REST API and MCP endpoint from one
   container (62 MB RAM).
-- **111 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
+- **125 tests** (pytest): fingerprinting, dedupe, ranking, redaction, every MCP tool over a real MCP
   client, every API route, timing, sync, team mode, importer, deployment config, the hook.
 
 ### Experimental: semantic search (local only)
@@ -209,6 +209,11 @@ Check with `/mcp` inside Claude Code: `dejafix` should be connected.
 **None** (or API key → `Authorization: Bearer` if you set a token). Available on every plan (Free: one
 custom connector); connectors also work in the mobile apps.
 
+**One more step, so DejaFix is used in your chats:** claude.ai loads connectors only when it thinks it needs
+them, and for a common error it may just answer. In the chat, open **+ → Connectors**, switch **DejaFix** on,
+then **Tool access → Always available** (also shown as *Tools already loaded*). Each user chooses this
+themselves; a connector cannot turn it on.
+
 ### Antigravity
 
 `~/.gemini/config/mcp_config.json` (global) or `<workspace>/.agents/mcp_config.json`:
@@ -229,7 +234,19 @@ Use your client's standard `mcpServers` config: command `dejafix-mcp` for stdio,
 
 ## Make the AI use it automatically
 
-The MCP server already sends these rules as its `instructions`. For extra reliability, paste this into
+**Claude Code, one command:**
+
+```bash
+dejafix setup claude-code          # undo: dejafix setup claude-code --remove
+```
+
+This connects the MCP server and adds a small hook that runs on every message. If the message contains an
+error, DejaFix is searched immediately and the result is given to Claude with your message, so the search
+does not depend on the model remembering to do it. Other messages are untouched, your existing settings are
+kept (with a backup), and everything stays on your machine. For a shared server:
+`dejafix --api https://<your-host> setup claude-code`.
+
+**Other clients:** the MCP server already sends these rules as its `instructions`. For extra reliability, paste this into
 your project's or global `CLAUDE.md` (or `AGENTS.md` for other agents). File:
 [`integrations/CLAUDE.md`](integrations/CLAUDE.md).
 
@@ -316,8 +333,9 @@ safety) · pytest · Docker · Render.
 - **"Time saved" is partly measured, partly estimated**: when the AI searches DejaFix before debugging,
   the time until `save_fix` is measured (first fix vs. reuse). Repeats without a measurement count as
   15 minutes (configurable). The dashboard says how many repeats were measured.
-- **Capture depends on the assistant following instructions.** Server instructions + `CLAUDE.md` + the
-  optional hook make it reliable in practice, but an assistant can still skip a save.
+- **How automatic it is depends on the client.** In Claude Code the hook searches on every message it
+  recognises as an error (word-based, so unusual wording can be missed). Saving, and searching in every other client, is still the assistant's
+  decision: claude.ai in particular can skip DejaFix unless *Tool access* is set to *Always available*.
 - **Repeat detection is lexical**: two errors worded completely differently but with the same cause are
   not merged as repeats (optional semantic search helps *finding* them, not deduplicating them). Thresholds were measured on ~35 realistic errors, not a large benchmark.
 - **The public demo is shared and temporary**: free hosting wipes the disk on restart, and the demo
