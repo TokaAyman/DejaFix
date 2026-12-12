@@ -99,13 +99,10 @@ export default function App() {
     <div className="min-h-screen bg-page font-sans text-ink">
       <header className="sticky top-0 z-20 border-b border-line bg-page/85 backdrop-blur">
         <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 py-3 sm:px-6">
-          <Logo />
-          <div className="min-w-0">
-            <h1 className="text-[17px] leading-tight font-semibold">DejaFix</h1>
-            <p className="hidden truncate text-[12px] text-muted sm:block">
-              Your AI assistant’s memory of every error you’ve already fixed
-            </p>
-          </div>
+          <h1 aria-label="DejaFix" className="shrink-0"><Logo /></h1>
+          <p className="hidden min-w-0 truncate text-[12px] text-muted md:block">
+            Your AI assistant’s memory of every error you’ve already fixed
+          </p>
           <div className="ml-auto flex items-center gap-2">
             <LiveDot status={status} />
             <a href="/docs" className="hidden rounded-lg px-2.5 py-1.5 text-[13px] text-muted hover:text-ink sm:inline">API</a>

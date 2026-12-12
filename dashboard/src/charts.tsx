@@ -17,7 +17,7 @@ function Legend() {
   )
 }
 
-/** Stacked weekly columns: new (bottom, blue) + repeats (top, orange). One y-axis, count. */
+/** Stacked weekly columns: new (bottom, blue) + repeats (top, green). One y-axis, count. */
 export function WeeklyChart({ weekly }: { weekly: Stats['weekly'] }) {
   const [hover, setHover] = useState<number | null>(null)
   const max = niceMax(Math.max(1, ...weekly.map((w) => w.new + w.repeats)))
@@ -94,7 +94,7 @@ export function WeeklyChart({ weekly }: { weekly: Stats['weekly'] }) {
   )
 }
 
-/** Ranked horizontal bars (single series, orange = repeats) with direct value labels. */
+/** Ranked horizontal bars (single series, green = repeats) with direct value labels. */
 export function OffendersChart({ items, onSelect }: { items: RepeatOffender[]; onSelect: (id: number) => void }) {
   const max = Math.max(1, ...items.map((o) => o.times_seen))
   return (

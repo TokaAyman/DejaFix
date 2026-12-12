@@ -1,6 +1,4 @@
-<p align="center"><img src="dashboard/public/favicon.svg" width="64" alt="DejaFix logo"></p>
-
-<h1 align="center">DejaFix</h1>
+<h1 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg"><img src="docs/logo-light.svg" width="300" alt="DejaFix"></picture></h1>
 
 <p align="center"><b>Give your AI coding assistant a memory of every error you have already fixed,<br>so you never solve the same problem twice.</b></p>
 
