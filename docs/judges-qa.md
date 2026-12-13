@@ -1,7 +1,7 @@
 # Likely judge questions, short honest answers
 
 **Why MCP instead of a plugin for one editor?**
-MCP is the one interface Claude Code, Claude Desktop, claude.ai, Antigravity and Cursor all speak. One
+MCP is the one interface Claude Code, Claude Desktop, claude.ai, Antigravity and Cursor all speak (tested with Claude Code and claude.ai). One
 server gives every assistant the same memory, and the memory follows you across tools, not just across
 projects. It also lets the AI call it by itself, which is the whole point: no manual logging.
 
@@ -57,7 +57,7 @@ dashboard shows worked/failed counts per fix.
 Partly measured. When the AI calls `search_past_errors` before debugging, DejaFix starts a clock; the
 matching `save_fix` stops it. That gives the time the first fix took and the time each reuse took, and
 saved time = original − reuse. Repeats without a measurement count as a stated, configurable 15 minutes,
-and the dashboard says how many repeats were measured. The demo data (and its timings) is fictional.
+and hovering over the Time saved card shows how many repeats were measured. The demo data (and its timings) is fictional.
 
 **What did AI tools do in this project?**
 Claude Code was used as an AI coding assistant for writing and testing code. The idea, scope, product

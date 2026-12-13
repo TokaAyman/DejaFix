@@ -53,9 +53,12 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
 
 ### Core
 
-- **Works with any MCP client**: Claude Code, Claude Desktop, claude.ai (custom connector, all plans),
-  Antigravity, Cursor. Local **stdio** *and* remote **streamable HTTP** at `/mcp`. 7 tools, a resource
-  and a prompt.
+- **Built on the MCP standard**: used and tested with **Claude Code** and **claude.ai** (custom connector). Setup for
+  Claude Desktop, Antigravity and Cursor is included below; they use the same standard but were not tested one by one.
+  Local **stdio** *and* remote **streamable HTTP** at `/mcp`. 7 tools, a resource and a prompt.
+- **One memory for all your chatbots**: every assistant on your computer uses the same local database, so a fix saved
+  from one is found by the others. On a phone or tablet, the claude.ai connector saves to the server and shows on its
+  dashboard.
 - **Automatic capture**: the server's instructions tell the AI to search before debugging and save after
   fixing, backed by a `CLAUDE.md` / `AGENTS.md` snippet and an optional Claude Code hook. No manual logging.
 - **Repeat detection**: errors are normalised (paths, line numbers, hashes, UUIDs, timestamps, ports,
@@ -69,7 +72,7 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   high-entropy strings. Unit-tested, including "normal error text is left alone".
 - **Live dashboard**: new fixes appear instantly (Server-Sent Events, polling fallback) with stats,
   weekly activity, repeat offenders, project timeline, search with highlighted matches, fix detail with
-  copyable commands, dark mode, mobile.
+  copyable commands, dark and light mode, mobile.
 
 ### Extras
 
@@ -83,7 +86,8 @@ You never type errors in by hand. The rules ship inside the MCP server's `instru
   errors that were fixed later in the same session (a failed command, then the same kind of command
   succeeding) and imports error, cause, fix and commands, redacted, after a review step.
 - **Team mode**: give each teammate a named token (`DEJAFIX_TEAM_TOKENS`); every fix records who saved it,
-  so the team sees "already solved by Sam last month" instead of re-debugging.
+  and the dashboard shows it ("by Sam") in the live feed and the fix history. It is set up on the server; there is no
+  sign-up page yet (see [Future work](#future-work)).
 - **Automatic dashboard sync**: `dejafix --api <server> sync --auto --projects shop-api,blog` once, and every
   fix any local chatbot saves in those projects appears on that dashboard by itself. It keeps working offline
   (saved locally first, sent later). Projects you did not list
@@ -336,17 +340,19 @@ safety) · pytest · Docker · Render.
 
 - **"Time saved" is partly measured, partly estimated**: when the AI searches DejaFix before debugging,
   the time until `save_fix` is measured (first fix vs. reuse). Repeats without a measurement count as
-  15 minutes (configurable). The dashboard says how many repeats were measured.
+  15 minutes (configurable). Hover over the *Time saved* card to see how many repeats were measured.
 - **How automatic it is depends on the client.** In Claude Code the hook searches on every message it
   recognises as an error (word-based, so unusual wording can be missed). Saving, and searching in every other client, is still the assistant's
   decision: claude.ai in particular can skip DejaFix unless *Tool access* is set to *Always available*.
 - **Repeat detection is lexical**: two errors worded completely differently but with the same cause are
   not merged as repeats (optional semantic search helps *finding* them, not deduplicating them). Thresholds were measured on ~35 realistic errors, not a large benchmark.
 - **The public demo is shared and temporary**: free hosting wipes the disk on restart, and the demo
-  re-seeds fictional data. For private use run it locally, or deploy with `DEJAFIX_API_TOKEN` and a
-  persistent disk.
+  re-seeds fictional data. Do not save real work there. For private use run it locally, or on a server only you
+  can reach, with `DEJAFIX_API_TOKEN` and a persistent disk.
 - **A token protects writing, not reading**: anyone who can open a dashboard can read what is on it. That is why
   automatic sync only sends the projects you name; keep private projects local or on a server only you can reach.
+- **Automatic sync only sends**: new fixes go from your computer to the server by themselves; to bring fixes from the
+  server back (for example, saved from a phone) run `dejafix sync`.
 - **Lightweight team mode**: named tokens attribute saves ("by alice"), but there are no accounts,
   roles or per-project permissions yet; anyone with a token can write.
 - **The Claude Code importer is heuristic**: it only finds errors that were fixed by re-running the
@@ -357,9 +363,13 @@ safety) · pytest · Docker · Render.
 
 ## Future work
 
+Not built yet, in this order:
+
+- **Accounts and login**: sign up with a username and password, and get a private dashboard that only you can see.
+- **Team accounts**: register as a team, invite members, see who fixed what, and set permissions per project.
+- **Automatic sync in both directions**: fixes saved from a phone or claude.ai reach your computer without running a command.
 - **Semantic search on the hosted version**: move from experimental (local only) to on-by-default once
   hosted on an instance with enough memory; use it for repeat detection too, not only for search.
-- Team mode, next steps: accounts, project-level permissions and per-user dashboards.
 - Publish to the official MCP Registry (listing file ready: [`server.json`](server.json), steps in
   [docs/mcp-registry.md](docs/mcp-registry.md)).
 - Editor integration (VS Code panel) showing the matching past fix next to the error.
